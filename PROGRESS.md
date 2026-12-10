@@ -1,0 +1,133 @@
+# Mobile tree detail redesign
+
+## Guided Walk start and walking controls
+
+- Open route choices from New walk and keep Start walk directly after the planner. Give active guidance direct View tree, Pause, Trees and Finish actions while retaining the finish confirmation and saved visits.
+- New walk opens a Quick Walk preview and focuses Start walk below the route choices. The walking card groups the four main actions at Peek, with Skip beside the existing walk menu. Pause returns to Resume walk and Finish remains available.
+- Modified `index.html`, `src/walk.css`, `src/midnight.css`, `src/glass.css`, `src/walk-experience.js`, `service-worker.js`, `AGENTS.MD` and the guided-walk browser checks. Verification is pending.
+
+## Welcome escarpment landscape
+
+- Add a decorative SVG panorama inspired by the Illawarra Escarpment, with layered ridges, eucalyptus silhouettes, haze and five distant birds. Preserve the existing Welcome content and controls.
+- The inline SVG uses an ivory fade and three theme palettes. CSS animates five distant bird flights and wingbeats, with a static reduced-motion version. Welcome pauses motion when hidden.
+- Modified `index.html`, `src/glass.css`, `service-worker.js` and the Welcome browser suite.
+- All 45 unit tests, script syntax checks, and Chromium Welcome checks passed. Browser checks verified all three palettes, changing flight and wing poses, visibility pausing, reduced motion, and unchanged content geometry through 200% text. At 320px and 200% text, the existing header clipped the close button equally with the scene on and off.
+
+## Full cache reset, ivory Welcome and campus path guidance
+
+- Reset Tree Walk progress, discoveries, settings and cached photos from Advanced Settings. Use the herbarium ivory in Welcome and prefer connected mapped paths when GPS can match one near the user's position.
+- The reset confirms before removing saved Tree Walk data, clears photo previews and downloads, and reloads the app with its offline shell. Welcome uses the header logo's ivory. GPS can use a connected campus path within the fix's accuracy when the nearest path is disconnected.
+- Changed `AGENTS.MD`, `index.html`, `src/glass.css`, `src/walk-experience.js`, `src/campus-routing.js`, `service-worker.js`, and the walking and Welcome checks.
+- All 45 unit tests, script syntax checks, and Chromium Walking Reliability, Progressive Tools, and Welcome Markdown checks passed. The reset was verified offline, after cancellation, and across two open tabs. Unrelated browser data remained intact.
+
+## Logo tiles, Campus paths and GPS tree walks
+
+- Soften the ivory tile in the shared header and Welcome, match the Campus paths label to its neighbouring settings, and start walks to individual trees from reliable campus GPS.
+- Both logo tiles now feather the ivory backing independently of the artwork. Campus paths uses the shared label colour and retains the sage checkbox.
+- Tree guidance waits for an accurate fix when the watch is active, draws from the live location, and centres there once the sheet settles. Single-tree walks end at the chosen tree. GPS off and off-campus locations retain the existing route fallback.
+- Modified `index.html`, `src/glass.css`, `src/walk-experience.js`, `service-worker.js`, and the Progressive Tools and Walking Reliability QA suites.
+- All 44 unit tests and script syntax checks passed. Chromium Progressive Tools, Walking Reliability, Startup Location, and Change Walk passed. Focused browser checks verified both logo placements in each theme through 200% text. GPS checks used browser emulation and simulated fixes.
+
+## Ivory backing for the header logo
+
+- The shared Guided Walk and Explore Trees header uses the original herbarium SVG on an ivory backing in Dark and Aerial. The backing has 6px padding and 10px corners, with a 12px gap to the heading. Light retains its original layout. The old logo filter was removed.
+- Changed `index.html`, `src/glass.css`, and `service-worker.js`.
+- All 44 unit tests, the service-worker syntax check, and the Chromium Browser Design suite passed. Focused browser checks verified the logo proportions, backing, colour, spacing, Light layout against the baseline, and Welcome across mobile and desktop through 200% text.
+
+## Herbarium logo
+
+Guided Walk, Explore Trees and Welcome use the same local Janet Cosh Herbarium logo. The supplied transparent PNG was traced into an SVG, keeping its red flower and green stem. The image retains its proportions in both headers.
+
+- Updated both headers, Welcome Markdown, the cache revision and browser QA. All 44 unit tests passed. Chromium verified the shared logo layout through 200% text, the Welcome logo proportions on mobile and desktop, and offline SVG loading.
+
+## GPS-first walk planner and cache controls
+
+Change Walk puts Choose a walk and Return to start in one row. New plans use reliable campus GPS and fall back to a starting tree when location is unavailable. Arrival uses 30m, Advanced Settings uses one icon colour, and Campus Paths is more distinct.
+
+- Clear cache removes downloaded photo variants while retaining the offline previews, app and saved progress.
+- All 44 unit tests passed. Chromium Change Walk, Progressive Tools, Walking Reliability and Browser Design checks passed, including a reliable GPS start, the fallback start, return routing, a 30m arrival threshold, consistent settings icons, 200% text, and a disconnected reload after clearing downloaded photos.
+
+## Map Tools finishing touches
+
+Progress has more separation from its heading and the estimates use muted text. Advanced Settings keeps the campus paths toggle with a sage accent, omits Walking pace, and uses one divider below Walk route. The desktop action divider is centred between the visible groups and the Trees back button has a larger label and a subtle surface.
+
+- Updated Map Tools markup and styles, path colours, the walking preferences UI, and the cache revision. All 44 unit tests and Chromium Progressive Tools and Plant Detail checks passed, including saved pace compatibility, all three basemaps, divider placement, and 200% text.
+
+## Shared walk icon and mobile actions
+
+Desktop and mobile readers use the same Footprints icon. Mobile groups Walk, Mark visited and Share in the existing action row, including short landscape views. The narrowest enlarged layouts use named icon controls.
+
+- Updated the reader markup and layout, cache revision, and browser QA. All 44 unit tests passed. Chromium Plant Detail and Viewport checks passed for the single-row layout, shared icon, simulated mobile clipboard sharing, landscape, and 200% text.
+
+## Desktop tree actions and share links
+
+The desktop reader is 15% narrower, with Walk, Mark visited and Share in the footer. A subtle navy sheen has a matte reduced-transparency mode. Share uses the browser's native sheet, the clipboard or a selectable tree link.
+
+- Updated the desktop footer, reader and walk startup scripts, styles, cache revision and browser QA.
+- All 44 unit tests passed. Chromium Plant Detail and Walking Reliability verified desktop and 200% layouts, mobile reading, gloss and reduced transparency, native Share and clipboard handling with simulated APIs, the selectable-link fallback, shared-tree navigation, and offline restoration.
+
+## Desktop tree detail layout
+
+The desktop reader uses a wider content-height panel with one navigation row, a full-width existing gallery, equal tabs, aligned information, and the existing walk and visit actions in separate rows.
+
+- Changed `src/glass.css`, the service-worker revision, and `tools/plant-detail-qa.mjs`. The desktop layout notes are recorded in AGENTS.MD and IMPLEMENTATION_REPORT.md.
+- All 44 unit tests passed. Chromium Plant Detail and Viewport checks verified fitting and overflowing content, pinned controls, map clearance, the mobile reader, gallery interactions, and 200% text.
+
+## Protected map label
+
+The focused tree name uses a compact navy pill with a muted red outline. The pill stays visually separate from the native red marker and aligns with its centre. AGENTS.MD records the permanent design baseline. Style tokens live in `src/design-tokens.css`, with the screen-space gap calculated in `src/map-view.js`.
+
+- Updated map styling and placement in `src/design-tokens.css`, `src/editorial.css`, `src/glass.css`, `src/map-label-layout.js`, and `src/map-view.js`. Updated the service-worker revision, the placement unit tests and the marker and plant browser checks.
+- All 44 unit tests passed. Chromium Marker Stats, Plant Detail and Browser Design verified exact spacing and styling, adaptive width, map-edge placement, accessible touch targets, native marker clicks and all three themes. Layout checks included 200% text.
+
+## Walk action buttons
+
+The walk header, confirmation dialog, completion summary and success message use one compact icon-and-label button style. Primary actions use UOW red and secondary actions use a subtle surface with the existing rounded corners. The map rail retains a named icon button when space is tight.
+
+- Changed `index.html`, `src/walk-experience.js`, `src/editorial.css`, `src/glass.css`, `service-worker.js`, and `tools/walking-reliability-qa.mjs`.
+- All 44 unit tests and the Chromium walking reliability suite passed. Button checks covered icons, labels, colour hierarchy, 44px targets and fit on mobile, tablet and desktop, including 200% text.
+
+## Eucalyptus header and walk completion
+
+The shared header has a local eucalyptus SVG, an uppercase campus eyebrow, and a red underline. Finish walk is directly available in the active guidance header, with an accessible flag in the map controls while another panel is open. Early finishing uses a confirmation dialog and preserves recorded visits. A single visit returns to Explore with an Undo notification. Multi-tree walks show a compact completion view after all visits or a manual finish. Skipped stops leave the walk open for a decision, and the multi-stop optional return remains available.
+
+- Changed `index.html`, `src/icons/eucalyptus.svg`, `src/glass.css`, `src/walk-experience.js`, `src/walk-session.js`, `service-worker.js`, and the route and browser QA files.
+- All 44 unit tests passed. Chromium Browser Design, Progressive Tools, Viewport, Refinement, and Walking Reliability checks passed. Coverage includes the header at 200% text, Finish in Peek, early-finish cancellation and confirmation, single-tree undo, skipped-stop pause and resume, optional returns, and the cached eucalyptus SVG offline.
+
+## Map, browse, and tools polish
+
+Tree Walk now uses text-only map names, smaller native and focused labels, a lighter search prompt, and one aligned Nearby row. The web and installed app titles read Tree Walk, and the two browse tabs use text labels. Map Tools uses equal secondary actions, aligned progress and save status, smaller estimates, the route glyph, and collapsed provider attribution.
+
+- Changed `index.html`, `manifest.webmanifest`, `service-worker.js`, `src/glass.css`, `src/map-view.js`, `src/walk-experience.js`, and browser QA for browsing, map labels, Map Tools, and disclosure focus.
+- All 43 unit tests passed. Chromium Browser Design, Progressive Tools, Marker Stats, Popover, and Walking Reliability checks passed, including name-only map interaction, 320px and 200% text layouts, keyboard attribution, and offline restoration. Script syntax, the app manifest, and `git diff --check` passed.
+
+## Header and split map follow-up
+
+The follow-up removes the card’s map button, moves the arrows beside GPS, accents the tree name, and adds room between Walk Progress rows. The mobile sheet and the native map share one height. The default sheet is 55% of the visual viewport, with room to drag to 65% and collapse to Peek. The renderer resizes with the sheet and preserves geographic camera centre, zoom, and the selected tree.
+
+- Application changes are in `index.html`, `src/design-tokens.css`, `src/walk.css`, `src/editorial.css`, `src/midnight.css`, `src/glass.css`, `src/tree-reader.js`, `src/walk-experience.js`, `src/map-view.js`, and `service-worker.js`.
+- Browser assertions were updated in `tools/viewport-qa.mjs`, `tools/plant-detail-qa.mjs`, `tools/browser-design-qa.mjs`, `tools/refinement-qa.mjs`, and `tools/walking-reliability-qa.mjs`. Repository notes were updated in `AGENTS.MD` and `IMPLEMENTATION_REPORT.md`.
+- All 43 unit tests passed. Chromium verified safe-area padding and the flush edge throughout real touch drags, including the native canvas size and preserved camera and selection. Reader, gallery, tree selection, saved state, offline operation, and Map Tools checks passed. Focused checks covered keyboard and click navigation, 44px targets, and the active GPS header at 320px and 200% text. Physical-device checks remain in the implementation report.
+
+## Objective
+
+Make the mobile tree reader more compact. Place botanical information below the common name, keep resources collapsible, and pair Walk to tree with Mark visited above a secondary map and tree navigation toolbar. Preserve the desktop reader, walking state, and gallery behaviour.
+
+## Completed
+
+- The mobile reader shows the italic scientific name and family together, separated by a middle dot. Long text can wrap on narrow screens and at enlarged text sizes.
+- Identifying features have a subtle background, and Learn more uses a native disclosure with the same resource links as the desktop tabs.
+- The walk and visit actions share equal widths and keep single-line labels with at least 44px touch targets. Short screens put the pair inside the reading scroll area. Show on map and the Previous and Next arrows remain in the secondary toolbar.
+- Responsive transitions preserve resource selection and keyboard focus. The service worker cache revision includes the updated reader.
+- The temporary browser profile, screenshots, and local preview used for this task have been removed or stopped.
+
+## Modified files
+
+- `index.html`, `src/tree-reader.js`, `src/walk-experience.js`, `src/glass.css`, and `service-worker.js`
+- `tools/plant-detail-qa.mjs`, `tools/refinement-qa.mjs`, and `IMPLEMENTATION_REPORT.md`
+
+## Verification and remaining items
+
+- All 43 unit tests passed. Chromium Plant Detail, Walking Reliability, Refinement, and Viewport suites passed, covering 200% text, keyboard controls, the uncropped lightbox, visit and undo, offline detours, saved sessions, and map positioning. Script syntax and `git diff --check` passed.
+- The requested icon reference was unavailable. Walk to tree uses the app’s existing footprints icon.
+- Physical-device and campus checks remain listed in `IMPLEMENTATION_REPORT.md`.

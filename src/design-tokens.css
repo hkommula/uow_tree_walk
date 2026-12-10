@@ -1,0 +1,63 @@
+:root {
+    --type-family:Montserrat,Arial,sans-serif;
+    --type-micro:.625rem;
+    --type-small:.6875rem;
+    --type-caption:.75rem;
+    --type-label:.8125rem;
+    --type-body:.875rem;
+    --type-emphasis:1rem;
+    --type-title:1.125rem;
+    --type-display:1.375rem;
+    --type-page:clamp(1.25rem,1.125rem + .5vi,1.625rem);
+    --weight-regular:400;
+    --weight-medium:500;
+    --weight-label:600;
+    --weight-semibold:650;
+    --weight-bold:700;
+    --leading-icon:1;
+    --leading-heading:1.25;
+    --leading-label:1.4;
+    --leading-body:1.5;
+    --leading-relaxed:1.6;
+    --tracking-tight:-.025em;
+    --tracking-normal:0;
+    --tracking-meta:.04em;
+    --tracking-eyebrow:.09em;
+    --icon-inline:1.05em;
+    --icon-action:1.125em;
+    --numeric-figures:tabular-nums;
+
+    --space-1:.25rem;
+    --space-2:.5rem;
+    --space-3:.75rem;
+    --space-4:1rem;
+    --space-6:1.5rem;
+    --space-8:2rem;
+    --space-flow:clamp(var(--space-2),.375rem + .5vi,var(--space-3));
+    --space-section:clamp(var(--space-3),.625rem + 1vi,1.25rem);
+    --target-min:44px;
+    --safe-top:env(safe-area-inset-top,0px);
+    --safe-right:env(safe-area-inset-right,0px);
+    --safe-bottom:env(safe-area-inset-bottom,0px);
+    --safe-left:env(safe-area-inset-left,0px);
+    --compact-height:1.625rem;
+    --compact-radius:.25rem;
+
+    --walk-progress-surface:#101f34;
+    --walk-progress-text:#f4f7fc;
+    --walk-progress-muted:#c4cfdd;
+    --walk-progress-estimate:#b8c8dd;
+    --walk-progress-track:#506179;
+    --walk-progress-fill:#9dbfe2;
+    --walk-progress-saved:#8ce2a8;
+    --walk-progress-divider:rgb(196 219 244 / .12);
+
+    /* Locked map label appearance. See AGENTS.MD. */
+    --tree-label-background:rgb(20 38 56 / 85%);
+    --tree-label-border:1px solid #a04e50;
+    --tree-label-radius:8px;
+    --tree-label-font-size:.6875rem;
+    --tree-label-font-weight:500;
+    --tree-label-text:#f8fbff;
+    --tree-label-padding:3px 6px;
+}

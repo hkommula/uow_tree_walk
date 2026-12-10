@@ -1,0 +1,35 @@
+/* Original UOW detail card, adapted to available width and user text size. */
+.header-top { display:flex; flex-wrap:wrap; gap:var(--space-2); }
+.uow-title { flex:1 1 6.5rem; min-inline-size:0; }
+.uow-title-link { font-size:var(--type-body); white-space:normal; }
+.uow-title-link::before { content:'UOW '; }
+.tree-card-open .header-top { display:flex; }
+.tree-card-open .header-stats { display:grid!important; grid-template-columns:repeat(3,minmax(0,1fr)); font-size:var(--type-caption); gap:var(--space-2); }
+.tree-card-open .stat-item { min-inline-size:0; justify-content:center; font-size:var(--type-caption); }
+.tree-card-open .stat-item i { font-size:var(--type-caption); }
+.tree-card-open .progress-track { display:block; }
+.tree-card-open .detail-nav { display:flex!important; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-2); margin-bottom:var(--space-3); }
+.tree-card-open .back-btn { border-radius:2rem; font-size:var(--type-caption); padding:var(--space-2) var(--space-3); }
+.tree-card-open .detail-mini-coords { flex:1 1 6rem; text-align:end; line-height:var(--leading-label); font-size:var(--type-caption); }
+.tree-card-open .detail-head { display:flex!important; align-items:flex-start; gap:var(--space-2); border-bottom:1px solid var(--border-subtle); padding-bottom:var(--space-3); margin-bottom:var(--space-3); }
+.tree-card-open .detail-title { display:block!important; font-size:var(--type-title); line-height:var(--leading-heading); font-weight:var(--weight-bold); }
+.tree-card-open .detail-sci { font-size:var(--type-label); line-height:var(--leading-label); margin-top:.2rem; }
+.detail-badge { display:block; flex:none; font-size:var(--type-caption); color:#80d89b; background:#163225; border:1px solid #2b6a41; border-radius:2rem; padding:var(--space-1) var(--space-2); }
+.popup-img-wrap { aspect-ratio:auto; min-block-size:0; block-size:auto; border-radius:.6rem; }
+.popup-img-hi { position:static; display:block; inline-size:100%; block-size:auto; max-block-size:none; object-fit:contain; }
+.feature-info { background:var(--card-bg); border:1px solid var(--border-subtle); border-radius:.6rem; padding:var(--space-3); font-size:var(--type-label); line-height:var(--leading-body); }
+.feature-info .about-title { font-size:var(--type-caption); color:var(--text-main); margin:0 0 var(--space-2); letter-spacing:var(--tracking-meta); font-weight:var(--weight-semibold); }
+.about-row { display:grid; grid-template-columns:minmax(4rem,.23fr) minmax(0,1fr); gap:var(--space-2); }
+.about-row+.about-row { margin-top:var(--space-2); padding-top:var(--space-2); border-top:1px solid var(--border-subtle); }
+.about-key { font-size:var(--type-caption); color:var(--text-muted); white-space:normal; }
+.about-value { font-size:var(--type-label); line-height:var(--leading-body); color:var(--text-main); }
+.more-info { margin-block:var(--space-3); }
+.more-info-title { color:var(--text-muted); font-size:var(--type-caption); font-weight:var(--weight-semibold); }
+.more-info-links { display:flex; flex-wrap:wrap; gap:var(--space-2); }
+.more-info-link { font-size:var(--type-caption); min-block-size:var(--touch); border-radius:2rem; padding:var(--space-2) var(--space-3); line-height:var(--leading-heading); }
+.tree-card-open .popup-btns { display:flex!important; }
+.popup-btns .pb { flex:1; inline-size:100%; font-size:var(--type-body); padding:var(--space-3); min-block-size:var(--touch); border-radius:.55rem; }
+.pb-visit { background:#237b42; color:#fff; }
+.detail-actions { display:flex; flex-wrap:wrap; gap:var(--space-1); margin-block:var(--space-2); }
+.detail-actions .text-btn { flex:1 1 auto; font-size:var(--type-caption); }
+body.outdoor .detail-badge { color:#1c6734; background:#e4f3e9; border-color:#7cbd90; }

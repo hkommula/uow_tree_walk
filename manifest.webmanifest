@@ -1,0 +1,14 @@
+{
+  "id": "./",
+  "name": "Tree Walk",
+  "short_name": "Tree Walk",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#001641",
+  "theme_color": "#001641",
+  "icons": [
+    {"src": "src/icons/app-192.png", "type": "image/png", "sizes": "192x192"},
+    {"src": "src/icons/app-512.png", "type": "image/png", "sizes": "512x512"}
+  ]
+}

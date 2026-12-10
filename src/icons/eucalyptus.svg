@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 132" fill="none">
+  <defs>
+    <linearGradient id="leaf" x1="0" x2="1" y1="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#a2be66"/>
+      <stop offset="1" stop-color="#497a52"/>
+    </linearGradient>
+    <path id="stamens" d="M0-7 0-23M2-7 3-22M4-6 6-21M5-5 9-21M6-4 12-20" stroke="#fae8a9" stroke-width=".85" stroke-linecap="round"/>
+  </defs>
+  <path d="M91 15c-3 26-13 39-15 65m14-62C73 16 52 20 40 32m43 3C72 39 61 46 53 59m37-41c9 17 17 20 23 29M83 55c12 13 15 26 18 35m-15-39c16 11 23 21 34 28" stroke="#a1a062" stroke-width="2" stroke-linecap="round"/>
+  <g fill="url(#leaf)">
+    <path d="M62 25C40 20 16 40 4 68c21-16 51-25 58-43Z"/>
+    <path d="M72 40C50 41 28 69 21 108c14-17 44-43 51-68Z"/>
+    <path d="M77 63c-16 11-17 39-7 67 6-18 19-48 7-67Z"/>
+  </g>
+  <path d="M5 67c15-16 33-31 56-41m-38 80c13-25 29-47 48-65m0 85c4-23 8-43 6-62" stroke="#c6d592" stroke-width="1" opacity=".72"/>
+  <g transform="translate(111 52)">
+    <circle r="19" fill="#e9d997" opacity=".28"/>
+    <use href="#stamens"/><use href="#stamens" transform="rotate(30)"/><use href="#stamens" transform="rotate(60)"/>
+    <use href="#stamens" transform="rotate(90)"/><use href="#stamens" transform="rotate(120)"/><use href="#stamens" transform="rotate(150)"/>
+    <use href="#stamens" transform="rotate(180)"/><use href="#stamens" transform="rotate(210)"/><use href="#stamens" transform="rotate(240)"/>
+    <use href="#stamens" transform="rotate(270)"/><use href="#stamens" transform="rotate(300)"/><use href="#stamens" transform="rotate(330)"/>
+    <circle r="6" fill="#7c8d4a"/><circle r="3.5" fill="#314b47"/>
+  </g>
+  <path d="M94 87c2-3 8-4 11-1 3 4 4 10-1 12-7 3-13-5-10-11Zm20-7c3-4 10-6 13-2 4 5 0 12-6 12-5 0-9-6-7-10Z" fill="#779654"/>
+  <path d="M95 87c3-3 7-3 10-1m10-6c4-3 8-3 11-2" stroke="#afbd77" stroke-width="1.7" stroke-linecap="round"/>
+</svg>

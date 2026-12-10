@@ -1,0 +1,3 @@
+# Local browser profiles, screenshots, and other generated QA output.
+/.qa/*
+!/.qa/font-source/

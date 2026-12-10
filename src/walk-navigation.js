@@ -1,0 +1,60 @@
+/* Location validation and navigation geometry, independent of sensors and DOM. */
+(function(root,factory){
+    const api=factory(typeof module==='object'&&module.exports?require('./campus-routing.js'):root.CampusRouting);
+    if(typeof module==='object'&&module.exports)module.exports=api;
+    else root.WalkNavigation=api;
+})(globalThis,function(Routing){
+    'use strict';
+    const {xy,point,project,length}=Routing;
+    const maxFixAge=15000;
+    function isFresh(timestamp,now=Date.now()){
+        return Number.isFinite(timestamp)&&timestamp>=now-maxFixAge&&timestamp<=now+2000;
+    }
+    function validFix(location,previous=null,now=Date.now()){
+        return Number.isFinite(location.lat)&&Math.abs(location.lat)<=90&&Number.isFinite(location.lng)&&Math.abs(location.lng)<=180&&
+            Number.isFinite(location.accuracy)&&location.accuracy>0&&isFresh(location.timestamp,now)&&
+            (!previous||location.timestamp>previous.timestamp);
+    }
+    const reliable=(location,now)=>(location?.accuracy<=50)&&validFix(location,null,now);
+    function locate(path,location){
+        if(!path||path.length<2)return null;
+        const origin=xy([location.lat,location.lng]);
+        let best=null;
+        for(let i=1;i<path.length;i++){
+            const a=xy(path[i-1]),b=xy(path[i]);
+            if(length(a,b)<.01)continue;
+            const nearest=project(origin,a,b);
+            if(!best||nearest.distance<best.distance)best={...nearest,i};
+        }
+        return best;
+    }
+    function lookAhead(path,location,metres=20){
+        const nearest=locate(path,location);
+        if(!nearest)return null;
+        let from=nearest.q;
+        for(let i=nearest.i;i<path.length;i++){
+            const to=xy(path[i]),span=length(from,to);
+            if(span>=metres){
+                const [lat,lng]=point(from.map((value,j)=>value+(to[j]-value)*metres/span));
+                return {lat,lng};
+            }
+            from=to;metres-=span;
+        }
+        const [lat,lng]=path.at(-1);
+        return length(nearest.q,from)>1?{lat,lng}:null;
+    }
+    function rerouteState({since,last,location,path,now=Date.now()}){
+        const deviation=locate(path,location)?.distance;
+        if(!reliable(location,now)||location.accuracy>35||deviation===undefined||deviation<Math.max(30,location.accuracy*1.75))return {since:0,shouldReroute:false};
+        const observed=since||now;
+        return {since:observed,shouldReroute:now-observed>=8000&&now-last>=20000};
+    }
+    function outsideCampus(location,bounds){
+        if(!bounds)return false;
+        const [west,south,east,north]=bounds;
+        const origin=xy([location.lat,location.lng]);
+        const nearest=xy([Math.max(south,Math.min(north,location.lat)),Math.max(west,Math.min(east,location.lng))]);
+        return length(origin,nearest)>Math.max(35,location.accuracy);
+    }
+    return {maxFixAge,isFresh,validFix,reliable,locate,lookAhead,rerouteState,outsideCampus};
+});

@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="src/icons/app-192.png">
+    <meta name="theme-color" content="#001641">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Tree Walk</title>
+    <link rel="icon" href="data:,">
+
+    <link rel="stylesheet" href="src/vendor/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="src/vendor/maplibre-gl.css">
+    <link rel="stylesheet" href="src/design-tokens.css">
+
+    <style>
+        :root {
+            --uow-red: #ED0A00; --bg-dark: #001641;
+            --panel-bg: rgba(13,17,23,0.94);
+            --text-main: #e8edf3; --text-muted: #7d8a96; --text-dim: #4e5a66;
+            --accent-green: #2ea043; --accent-blue: #3b82f6;
+            --border-subtle: rgba(255,255,255,0.06); --border-soft: rgba(255,255,255,0.1);
+            --card-bg: rgba(255,255,255,0.025); --card-bg-hover: rgba(255,255,255,0.055);
+            --marker-size: 9px; /* Dynamically controlled by Zoom */
+        }
+        *,*::before,*::after{box-sizing:border-box}
+        body,html{margin:0;padding:0;height:100%;overflow:hidden;
+            font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+            background:var(--bg-dark);color:var(--text-main)}
+        #map{position:absolute;top:0;left:0;width:100vw;height:100vh;z-index:1}
+
+        /* ── Modern Minimalist Panel ── */
+        #ui-panel{
+            position:absolute;top:2vh;left:1vw;
+            width:clamp(320px, 27vw, 390px);height:96vh;
+            background:var(--panel-bg);
+            backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+            border:1px solid var(--border-subtle);border-radius:12px;
+            z-index:1000;display:flex;flex-direction:column;
+            box-shadow:0 16px 48px rgba(0,0,0,0.7),0 0 0 0.5px rgba(255,255,255,0.04);
+            overflow:hidden;
+        }
+
+        /* Mobile Drag Handle */
+        #drag-handle-container {
+            display:none; width:100%; cursor:grab; touch-action:none;
+        }
+        #drag-handle-container:active{cursor:grabbing;}
+        #drag-handle {
+            width: 12vw; height: 5px; background: rgba(255,255,255,0.2);
+            border-radius: 4px; margin: 0 auto;
+        }
+
+        /* ── Ultra-Compact Header ── */
+        .panel-header{position:relative; padding:var(--space-2) var(--space-3) var(--space-3); background:linear-gradient(180deg,rgba(13,18,25,.97),rgba(9,13,19,.93));
+            border-bottom:1px solid rgba(255,255,255,.075);box-shadow:inset 0 -1px 0 rgba(229,25,55,.18);}
+        
+        .header-top {display:grid;grid-template-columns:minmax(76px,auto) minmax(0,1fr) auto;gap:var(--space-2);align-items:center;margin-bottom:var(--space-2);}
+        .uow-title{margin:0;line-height:var(--leading-icon);align-self:center;}
+        .uow-title-link{color:var(--uow-red);display:inline-block;font-size:var(--type-label);font-weight:var(--weight-bold);letter-spacing:var(--tracking-normal);text-decoration:none;white-space:nowrap;}
+        .uow-title-link:hover{color:#ff5370;}
+        
+        .settings-btn{height:30px;width:30px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.035);
+            color:var(--text-muted);border-radius:8px;font-size:var(--type-caption);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
+        .settings-btn:hover,.settings-btn.active{color:var(--text-main);background:rgba(255,255,255,.08);}
+        .about-this-btn{height:30px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.035);
+            color:var(--text-muted);border-radius:999px;padding:0 var(--space-2);font-size:.5425rem;font-weight:var(--weight-bold);
+            text-transform:uppercase;letter-spacing:var(--tracking-meta);cursor:pointer;white-space:nowrap;}
+        .about-this-btn:hover{color:var(--text-main);background:rgba(255,255,255,.07);}
+
+        .header-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-1);font-size:var(--type-micro);color:var(--text-muted);font-weight:var(--weight-semibold);}
+        .stat-item{min-height:32px;display:flex;align-items:center;justify-content:center;gap:var(--space-1);background:rgba(255,255,255,0.028);padding:var(--space-1) var(--space-1);border:1px solid rgba(255,255,255,.05);border-radius:8px;}
+        .stat-item i{color:var(--uow-red);font-size:var(--type-micro);flex:0 0 auto;opacity:.9;}
+        .stat-item span:last-child{min-width:0;text-align:center;line-height:var(--leading-heading);overflow-wrap:anywhere;}
+        
+        .progress-track{position:absolute; bottom:0; left:0; width:100%; height:3px; background:rgba(255,255,255,0.05);}
+        .progress-fill{height:100%;background:linear-gradient(90deg,var(--uow-red),#ff5370);
+            transition:width .5s cubic-bezier(0.4, 0, 0.2, 1);width:0%}
+        .custom-panel{display:none;position:absolute;top:45px;right:12px;z-index:1003;width:min(250px,calc(100vw - 24px));
+            border:1px solid rgba(255,255,255,.09);border-radius:10px;background:rgba(13,18,25,.96);
+            box-shadow:0 16px 44px rgba(0,0,0,.34);backdrop-filter:blur(14px);
+            padding:var(--space-2) var(--space-3) var(--space-2);gap:var(--space-2);grid-template-columns:1fr;}
+        .custom-panel.show{display:grid;}
+        .custom-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);min-height:30px;
+            color:rgba(232,237,243,.82);font-size:var(--type-micro);font-weight:var(--weight-semibold);}
+        .custom-row>span:first-child{display:inline-flex;align-items:center;gap:var(--space-2);min-width:0;}
+        .custom-row i{color:var(--uow-red);font-size:var(--type-small);}
+        .custom-row input{width:34px;height:18px;appearance:none;border-radius:999px;background:rgba(255,255,255,.14);
+            border:1px solid rgba(255,255,255,.08);position:relative;cursor:pointer;flex:0 0 auto;}
+        .custom-row input::before{content:"";position:absolute;width:14px;height:14px;left:1px;top:1px;border-radius:50%;
+            background:rgba(232,237,243,.8);transition:transform .16s,background .16s;}
+        .custom-row input:checked{background:rgba(0,94,184,.78);border-color:rgba(255,255,255,.16);}
+        .custom-row input:checked::before{transform:translateX(16px);background:#fff;}
+
+        /* ── Scrollable Body ── */
+        .panel-body{padding:1.5vh 2vw;overflow-y:auto;flex-grow:1;scroll-behavior:smooth;}
+        .panel-body::-webkit-scrollbar{width:4px}
+        .panel-body::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.1);border-radius:2px}
+
+        /* ── Tree Cards ── */
+        .stops-label{font-size:var(--type-micro);font-weight:var(--weight-label);text-transform:uppercase;
+            letter-spacing:var(--tracking-meta);color:var(--text-dim);padding:0.5vh 1vw 1vh;}
+        .about-modal{display:none;position:fixed;inset:0;z-index:9998;background:rgba(0,0,0,.58);
+            backdrop-filter:blur(10px);align-items:center;justify-content:center;padding:var(--space-4);}
+        .about-modal.show{display:flex;}
+        .about-modal-card{width:min(520px,calc(100vw - 28px));max-height:min(78vh,720px);display:flex;flex-direction:column;
+            border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(13,18,25,.97);
+            box-shadow:0 24px 64px rgba(0,0,0,.55);overflow:hidden;}
+        .about-modal-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:var(--space-flow);padding:var(--space-flow) var(--space-section);
+            border-bottom:1px solid rgba(255,255,255,.07);}
+        .about-modal-title{font-size:var(--type-small);font-weight:var(--weight-label);color:rgba(232,237,243,.92);text-transform:uppercase;letter-spacing:var(--tracking-meta);}
+        .about-modal-close{width:30px;height:30px;border:1px solid rgba(255,255,255,.08);border-radius:8px;
+            background:rgba(255,255,255,.04);color:rgba(232,237,243,.78);cursor:pointer;}
+        .about-modal-close:hover{background:rgba(255,255,255,.08);color:#fff;}
+        .about-modal-body{overflow:auto;}
+
+        
+        .tree-card{background:var(--card-bg);border:1px solid var(--border-subtle);
+            border-radius:8px;padding:1.2vh 3vw;margin-bottom:0.8vh;cursor:pointer;
+            display:flex;flex-direction:column;align-items:stretch;gap:var(--space-1);
+            transition:background .15s,border-color .15s;}
+        .tree-card:hover{background:var(--card-bg-hover); transform:translateY(-1px);}
+        .tree-card.visited{border-color:rgba(46,160,67,.35);background:rgba(46,160,67,.04)}
+        
+        .tree-card-header{display:flex;align-items:center;justify-content:space-between;width:100%}
+        .card-content{flex:1;min-width:0}
+        .card-name{font-size:var(--type-label);font-weight:var(--weight-label);color:var(--text-main);
+            white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:var(--leading-heading)}
+        .card-sci{font-size:var(--type-micro);color:var(--text-muted);font-style:italic;
+            white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:var(--leading-heading);margin-top:2px}
+        .card-check{color:var(--accent-green);font-size:var(--type-emphasis);flex-shrink:0}
+
+        /* ── Standalone Detail View ── */
+        #tree-detail-view { display: none; flex-direction: column; height: 100%; }
+        .detail-nav{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);margin-bottom:var(--space-2);}
+        .back-btn {
+            background:rgba(59,130,246,.08); color: var(--accent-blue); border:1px solid rgba(59,130,246,.16); font-size: var(--type-micro); font-weight: var(--weight-semibold);
+            cursor: pointer; display: inline-flex; align-items: center; gap: var(--space-1); padding:var(--space-1) var(--space-2);border-radius:999px;
+            flex:0 0 auto;
+        }
+        .back-btn:hover { color: #93c5fd;background:rgba(59,130,246,.12); }
+        .detail-mini-coords{min-width:0;text-align:right;font-size:var(--type-micro);color:var(--text-muted);
+            white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+        .detail-mini-dist{font-size:.525rem;color:#2dd4bf;font-weight:var(--weight-bold);}
+        .detail-mini-help{font-size:.5075rem;color:rgba(125,138,150,.72);font-weight:var(--weight-label);}
+        
+        .detail-card{background:transparent;border:0;border-radius:0;padding:var(--space-1) 0 0;}
+        .detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-2);border-bottom:1px solid var(--border-subtle);padding-bottom:var(--space-2);margin-bottom:var(--space-2);}
+        .detail-head > div:first-child{min-width:0;}
+        .detail-title { font-size: var(--type-body); font-weight: var(--weight-bold); color: var(--text-main); line-height: var(--leading-heading); margin:0; overflow-wrap:anywhere; }
+        .detail-sci { font-size: var(--type-small); color: var(--text-muted); font-style: italic; margin-top: 3px; line-height:var(--leading-heading); }
+        .detail-badge{flex:0 0 auto;color:var(--accent-green);background:rgba(46,160,67,.1);border:1px solid rgba(46,160,67,.26);border-radius:999px;padding:3px var(--space-1);font-size:.5425rem;font-weight:var(--weight-semibold);text-transform:uppercase;}
+
+        .popup-body{padding:0}
+        .popup-fam{font-size:var(--type-small);color:var(--text-main);margin-bottom:var(--space-2)}
+        .popup-fam span{color:var(--text-muted)}
+        .feature-info{font-size:var(--type-small);line-height:var(--leading-label);color:var(--text-muted);background:rgba(255,255,255,.02);
+            border:1px solid rgba(255,255,255,.045);border-radius:6px;padding:var(--space-2) var(--space-2);margin-bottom:var(--space-2);}
+        .feature-info .about-title{display:block;color:rgba(232,237,243,.86);font-size:var(--type-micro);font-weight:var(--weight-semibold);text-transform:uppercase;margin-bottom:var(--space-1);}
+        .about-row{display:grid;grid-template-columns:58px minmax(0,1fr);gap:var(--space-2);align-items:start;}
+        .about-row + .about-row{margin-top:var(--space-1);padding-top:var(--space-1);border-top:1px solid rgba(255,255,255,.035);}
+        .about-key{color:rgba(125,138,150,.58);font-weight:var(--weight-semibold);text-transform:uppercase;font-size:.5425rem;white-space:nowrap;}
+        .about-value{min-width:0;overflow-wrap:anywhere;color:rgba(232,237,243,.74);}
+        .popup-btns{display:flex;gap:var(--space-2); margin-bottom:0;}
+        .popup-btns .pb{flex:1; font-size:var(--type-small); padding:var(--space-2) var(--space-2); border-radius:6px;
+            font-weight:var(--weight-label); cursor:pointer; border:none; text-align:center;
+            text-decoration:none; display:block; white-space:nowrap;min-width:0;}
+        .pb-visit{background:var(--accent-green);color:#fff}
+        .pb-unvisit{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)!important;color:var(--text-muted)}
+        .more-info{margin-bottom:var(--space-2);}
+        .more-info-title{display:block;color:rgba(232,237,243,.78);font-size:var(--type-micro);font-weight:var(--weight-semibold);text-transform:uppercase;margin-bottom:var(--space-1);}
+        .more-info-links{display:flex;flex-wrap:wrap;gap:var(--space-1);}
+        .more-info-link{display:inline-flex;align-items:center;gap:var(--space-1);width:max-content;max-width:100%;padding:var(--space-1) var(--space-2);border-radius:999px;
+            border:1px solid rgba(255,255,255,.08);color:rgba(232,237,243,.76);background:rgba(255,255,255,.025);
+            text-decoration:none;font-size:var(--type-micro);font-weight:var(--weight-label);line-height:var(--leading-icon);white-space:nowrap;}
+        .more-info-link:hover{color:#fff;background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.14);}
+
+        /* ── Image Viewer inside Detail ── */
+        .popup-img-wrap{position:relative;width:100%;height:clamp(130px, 20vh, 190px); min-height: 120px; border-radius:8px;
+            overflow:hidden;cursor:zoom-in;margin:0 0 var(--space-2);}
+        .popup-img-hi{position:absolute;inset:0;width:100%;height:100%;
+            object-fit:cover;opacity:0;transition:opacity .4s ease,transform .3s ease}
+        .popup-img-hi.loaded{opacity:1}
+        .popup-img-wrap:hover .popup-img-hi.loaded{transform:scale(1.03)}
+
+        /* ── Map Controls & Cluster Styles ── */
+        .map-controls{position:absolute;top:2vh;right:2vw;z-index:1000;
+            display:flex;flex-direction:column;gap:1vh; transition:opacity 0.3s ease;}
+        .icon-btn{background:var(--panel-bg);color:var(--text-main);
+            border:1px solid var(--border-soft);border-radius:8px;
+            width:clamp(38px, 3.5vw, 46px);height:clamp(38px, 3.5vw, 46px);cursor:pointer;display:flex;align-items:center;
+            justify-content:center;font-size:var(--type-emphasis);
+            backdrop-filter:blur(18px);box-shadow:0 4px 14px rgba(0,0,0,.45);
+            transition:background .15s}
+        .icon-btn:hover{background:rgba(255,255,255,.12)}
+        .icon-btn.active{background:var(--uow-red);border-color:transparent;color:#fff;}
+        .icon-btn i{pointer-events:none;}
+        #gps-toggle{position:relative;}
+        #gps-toggle > i{transform:translate(-1px,1px);}
+        #gps-toggle.locating,#gps-toggle.gps-active{background:var(--panel-bg);border-color:var(--border-soft);color:var(--text-main);}
+        .gps-status-light{position:absolute;top:8px;right:9px;width:5px;height:5px;border-radius:50%;
+            background:rgba(255,255,255,.24);box-shadow:0 0 0 1px rgba(0,0,0,.45);pointer-events:none;}
+        #gps-toggle.locating .gps-status-light{background:#facc15;box-shadow:0 0 0 3px rgba(250,204,21,.18);animation:gps-light-pulse .85s ease-in-out infinite;}
+        #gps-toggle.gps-active .gps-status-light{background:#86efac;box-shadow:0 0 0 3px rgba(46,160,67,.22);}
+        .gps-prompt{position:absolute;top:2vh;right:calc(2vw + clamp(38px, 3.5vw, 46px) + 10px);z-index:1001;
+            width:min(280px,calc(100vw - 96px));background:rgba(13,17,23,.94);border:1px solid rgba(255,255,255,.08);
+            border-radius:12px;padding:var(--space-3);box-shadow:0 14px 34px rgba(0,0,0,.55);backdrop-filter:blur(18px);
+            opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .18s,transform .18s;}
+        .gps-prompt.show{opacity:1;transform:translateY(0);pointer-events:auto;}
+        .gps-prompt-title{font-size:var(--type-small);font-weight:var(--weight-bold);color:var(--text-main);margin-bottom:3px;}
+        .gps-prompt-text{font-size:var(--type-micro);line-height:var(--leading-label);color:var(--text-muted);margin-bottom:var(--space-2);}
+        .gps-prompt-actions{display:flex;gap:var(--space-1);justify-content:flex-end;}
+        .gps-prompt-btn{border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:var(--text-muted);
+            border-radius:999px;padding:var(--space-1) var(--space-2);font-size:var(--type-micro);font-weight:var(--weight-semibold);cursor:pointer;}
+        .gps-prompt-btn.primary{background:var(--uow-red);border-color:transparent;color:#fff;}
+
+        /* ── Lightbox ── */
+
+    </style>
+    <link rel="stylesheet" href="src/walk.css">
+    <link rel="stylesheet" href="src/tree-card.css">
+    <link rel="stylesheet" href="src/midnight.css">
+    <link rel="stylesheet" href="src/editorial.css">
+    <link rel="stylesheet" href="src/glass.css">
+    <link rel="preload" href="src/fonts/Montserrat.woff" as="font" type="font/woff" crossorigin>
+</head>
+<body>
+<div id="map" role="region" aria-label="UOW campus map"></div>
+<div id="map-fallback" hidden role="status"><p></p><button class="walk-btn" onclick="location.reload()">Retry map</button></div>
+
+<div id="ui-panel">
+    <div id="drag-handle-container" role="button" tabindex="0" aria-label="Resize tree panel" aria-expanded="true">
+        <div id="drag-handle" aria-hidden="true"></div>
+    </div>
+    <div class="panel-header">
+        <div class="header-top">
+            <h4 class="uow-title">
+                <a class="uow-title-link" href="https://www.uow.edu.au/about/services/environment/campus-environment/wollongong-campus-tree-walk/" target="_blank" rel="noopener noreferrer">Tree Walk</a>
+            </h4>
+            <span id="current-walk-badge" class="current-walk-badge" aria-label="Current walk">Quick Walk</span>
+        </div>
+        <div class="header-stats">
+            <span class="stat-item" title="Progress"><i class="bi bi-check2-circle"></i> <span id="progress-text">0/0</span></span>
+            <span class="stat-item" title="Distance Left"><i class="lucide-icon lucide-footprints" aria-hidden="true"></i> <span id="stat-dist">-- km</span></span>
+            <span class="stat-item" title="Estimated Time"><i class="bi bi-clock-history"></i> <span id="stat-time">-- min</span></span>
+        </div>
+        <section id="walk-strip" hidden aria-label="Next tree">
+            <div class="direction-arrow" aria-hidden="true"><span id="nav-arrow">&#8593;</span></div>
+            <button id="nav-tree" class="nav-tree" aria-describedby="nav-guidance">
+                <span class="nav-caption" id="nav-stop"></span><strong id="nav-name"></strong><span class="nav-caption" id="nav-distance"></span>
+            </button>
+            <div id="walk-overflow-actions">
+                <button id="skip-stop" class="text-btn symbol-action" type="button" aria-label="Skip this tree" title="Skip this tree"><i class="bi bi-skip-forward" aria-hidden="true"></i><span>Skip</span></button>
+                <button id="walk-menu-toggle" class="settings-btn" type="button" aria-label="Walk menu" aria-controls="walk-menu" aria-expanded="false"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+            </div>
+            <div class="nav-status" id="nav-guidance"></div>
+            <div id="arrival" hidden role="status" aria-live="polite"><p id="arrival-text"></p></div>
+            <div id="walk-header-actions" role="group" aria-label="Walk actions">
+                <button id="nav-primary" class="walk-btn walk-flow-button primary symbol-action" type="button" aria-label="View tree details" title="View tree details"><i class="bi bi-eye" aria-hidden="true"></i><span>View tree</span></button>
+                <button id="pause-walk" class="walk-flow-button symbol-action" type="button" aria-label="Pause walk" title="Pause walk"><i class="bi bi-pause-fill" aria-hidden="true"></i><span>Pause</span></button>
+                <button id="walk-trees" class="walk-flow-button symbol-action" type="button" aria-label="Browse trees" title="Browse trees"><i class="bi bi-tree" aria-hidden="true"></i><span>Trees</span></button>
+                <button id="finish-walk" class="walk-flow-button symbol-action" type="button" aria-label="Finish walk" title="Finish walk" hidden><i class="bi bi-flag" aria-hidden="true"></i><span>Finish</span></button>
+            </div>
+        </section>
+        <div id="custom-panel" class="custom-panel" aria-label="Site customisations">
+            <label class="custom-row"><span><i class="bi bi-cursor" aria-hidden="true"></i> Auto-centre on selection</span><input id="auto-centre-selection" type="checkbox" checked></label>
+            <div id="perspective-setting" class="setting-row"><span id="perspective-label" class="tools-section-label">Perspective</span><div class="dimension-control ui-tabs" role="group" aria-labelledby="perspective-label"><button id="mode-2d" type="button" aria-label="Switch to 2D overhead view" aria-pressed="true">2D</button><button id="mode-3d" type="button" aria-label="Switch to 3D view" aria-pressed="false">3D</button></div></div>
+            <div class="more-preferences" role="group" aria-label="Additional preferences">
+            <label class="custom-row"><span><i class="bi bi-clock" aria-hidden="true"></i> Time at each tree</span><span class="compact-control compact-field compact-select"><select id="walk-stop-time"><option value="1">1 min</option><option value="1.5" selected>1½ min</option><option value="3">3 min</option></select></span></label>
+            <label class="custom-row">
+                <span><i class="bi bi-phone-vibrate"></i> Haptics</span>
+                <input id="custom-haptics" type="checkbox" checked>
+            </label>
+            <label class="custom-row">
+                <span><i class="bi bi-intersect"></i> Repeat paths</span>
+                <input id="custom-repeat-paths" type="checkbox" checked>
+            </label>
+            <label class="custom-row">
+                <span><i class="bi bi-tags"></i> Nearby labels</span>
+                <input id="custom-nearby-labels" type="checkbox" checked>
+            </label>
+            <label class="custom-row campus-path-setting">
+                <span><i class="bi bi-signpost-split" aria-hidden="true"></i> Campus paths</span>
+                <input id="custom-campus-paths" type="checkbox" checked>
+            </label>
+            <div class="custom-row">
+                <span><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> App data</span>
+                <span class="compact-control"><button id="clear-photo-cache" type="button" aria-label="Clear cache and reset Tree Walk">Clear cache</button></span>
+            </div>
+            <div class="custom-row">
+                <span><i class="bi bi-info-circle"></i> Welcome</span>
+                <span class="compact-control"><button id="custom-welcome" type="button" aria-label="View welcome and app information">View</button></span>
+            </div>
+            </div>
+        </div>
+        <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+
+    <div class="panel-body">
+        <section id="walk-summary" hidden tabindex="-1" aria-label="Walk summary"></section>
+        <section id="walk-home" aria-label="Start a campus walk">
+            <div id="home-header-slot">
+                <header id="walk-trees-header" class="walk-trees-header">
+                    <div class="walk-trees-brand">
+                        <span class="herbarium-mark"><img class="campus-sprig" src="src/icons/herbarium.svg" alt="" width="698" height="1330" decoding="async"></span>
+                        <div><p class="eyebrow">Wollongong Campus</p><h1>Tree Walk</h1></div>
+                    </div>
+                    <nav class="browser-navigation ui-tabs" aria-label="Tree Walk views">
+                        <button id="close-browser" class="symbol-action" aria-current="page"><span>Guided Walk</span></button>
+                        <button id="browser-trees-tab" class="symbol-action"><span>Explore Trees</span></button>
+                    </nav>
+                </header>
+            </div>
+            <div class="walk-overview"><p id="home-walk-type" class="selected-walk">Quick Walk</p><p class="walk-note" id="route-estimate">Preparing your walk&hellip;</p></div>
+            <section class="walk-planner" aria-label="Plan your walk">
+                <details class="route-options" id="route-options"><summary><span class="symbol-action"><i class="lucide-icon lucide-route" aria-hidden="true"></i> Change walk</span><i class="lucide-icon lucide-chevron-down planner-disclosure-icon" aria-hidden="true"></i><span id="route-label" class="sr-only">15 minutes</span></summary>
+                <div class="planner-row">
+                    <label class="field"><span class="sr-only">Choose a walk</span><span class="compact-control compact-select planner-select"><select id="walk-mode">
+                        <option value="" disabled>Choose a walk</option>
+                        <option value="quick" selected>Quick Walk &middot; ~15 min</option>
+                        <option value="casual">Casual Walk &middot; ~30 min</option>
+                        <option value="full">Full Walk &middot; all trees</option>
+                        <option value="nearby">Explore Nearby</option>
+                    </select></span></label>
+                    <label class="planner-return"><span>Return to start</span><input type="checkbox" id="walk-return"></label>
+                </div>
+                <p class="walk-note planner-note" id="planner-note">Estimates include time at trees.</p>
+                </details>
+                <button id="walk-exit" class="planner-exit" type="button" aria-label="Exit selected walk and show all trees" title="Exit walk and show all trees"><i class="lucide-icon lucide-x" aria-hidden="true"></i></button>
+            </section>
+            <button class="walk-btn primary home-start symbol-action" id="start-walk" type="button" disabled><i class="bi bi-play-fill" aria-hidden="true"></i><span>Start walk</span></button>
+            <p id="saved-walk-note" class="walk-note" hidden>Progress saved on this device.</p>
+            <section class="home-stop-preview" aria-label="Trees along your walk">
+                <h2>Along the walk</h2><ol id="home-stop-list"></ol>
+            </section>
+            <button id="walk-review" class="text-btn symbol-action ui-row" hidden aria-label="View walk summary"><i class="bi bi-bar-chart" aria-hidden="true"></i><span>Summary</span><i class="bi bi-chevron-right ui-row-end" aria-hidden="true"></i></button>
+        </section>
+        <div id="browse-controls" hidden>
+            <div id="browser-header-slot"></div>
+            <div class="list-tools">
+                <div class="browse-search"><i class="bi bi-search" aria-hidden="true"></i><label class="field"><span class="sr-only">Find a tree by common name, scientific name or family</span><input id="tree-search" type="search" placeholder="Search by name or family" autocomplete="off"></label></div>
+                <div class="filters ui-tabs" role="group" aria-label="Filter trees">
+                    <button class="filter-btn symbol-action" data-filter="all" aria-pressed="true"><i class="bi bi-grid" aria-hidden="true"></i><span>All</span></button>
+                    <button class="filter-btn symbol-action" data-filter="nearby" aria-pressed="false"><i class="bi bi-geo-alt" aria-hidden="true"></i><span>Nearby</span></button>
+                    <button class="filter-btn symbol-action" data-filter="unvisited" aria-pressed="false" aria-label="Unvisited trees" title="Unvisited trees"><i class="bi bi-circle" aria-hidden="true"></i><span>Unvisited</span></button>
+                    <button class="filter-btn symbol-action" data-filter="visited" aria-pressed="false" aria-label="Visited trees" title="Visited trees"><i class="bi bi-check2-circle" aria-hidden="true"></i><span>Visited</span></button>
+                </div>
+            </div>
+        </div>
+        <div class="browser-list-meta" id="browser-list-meta" hidden>
+            <output id="tree-count" class="stops-label" aria-live="polite"></output>
+            <span class="compact-control compact-select"><select id="tree-sort" aria-label="Sort trees"><option value="name">A–Z</option><option value="distance">Nearest</option><option value="route">Tour order</option></select></span>
+            <div class="nearby-radius" id="nearby-radius-row" hidden><span class="compact-control compact-select"><select id="nearby-radius" aria-label="Nearby radius" aria-describedby="nearby-origin"><option value="100">100 m</option><option value="250" selected>250 m</option><option value="500">500 m</option></select></span><span id="nearby-origin"></span></div>
+        </div>
+        <div id="stops-list" role="region" aria-label="Tree search results" tabindex="0" hidden>
+            <div style="text-align:center;padding-top:2rem;color:var(--text-muted)">
+                <div style="width:24px;height:24px;border:3px solid var(--uow-red);border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite;margin:0 auto 1vh"></div>
+                <div style="font-size:.74375rem">Loading mapping data…</div>
+            </div>
+        </div>
+        <div id="tree-detail-view">
+            <div class="detail-nav">
+                <button class="back-btn symbol-action" id="detail-back" onclick="returnFromTreeDetails()" aria-label="Back to Tour List" title="Back to Tour List"><i class="bi bi-arrow-left" aria-hidden="true"></i><span>Trees</span></button>
+                <span id="detail-mini-coords" class="detail-mini-coords"></span>
+                <div class="tree-stepper" role="group" aria-label="Explore trees">
+                    <button id="detail-previous" class="text-btn symbol-action" type="button" onclick="adjacentTree(-1)" aria-label="Previous tree" title="Previous tree"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+                    <button id="detail-next" class="text-btn symbol-action" type="button" onclick="adjacentTree(1)" aria-label="Next tree" title="Next tree"><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                </div>
+            </div>
+            <div id="detail-content-area"></div>
+        </div>
+    </div>
+</div>
+
+<div id="app-status" role="status" aria-live="polite"></div>
+<div class="map-controls">
+    <button id="map-north" class="icon-btn map-compass" aria-label="Reset map to north" title="Reset map to north"><i class="bi bi-caret-up-fill" aria-hidden="true"></i><span aria-hidden="true">N</span></button>
+    <button id="gps-toggle" class="icon-btn" title="Track my location" aria-pressed="false">
+        <span class="gps-status-light" aria-hidden="true"></span>
+        <i class="bi bi-crosshair"></i>
+    </button>
+    <button id="map-tools-toggle" class="icon-btn" aria-label="Map tools" aria-controls="map-tools" aria-expanded="false"><i class="bi bi-layers"></i></button>
+    <button id="recenter-location" class="icon-btn" hidden aria-label="Recentre on my location"><i class="bi bi-bullseye" aria-hidden="true"></i></button>
+    <button id="resume-follow" class="walk-btn follow-btn symbol-action symbol-only" hidden aria-label="Resume following my location" title="Resume follow"><i class="bi bi-cursor-fill" aria-hidden="true"></i></button>
+    <div class="map-zoom-group" role="group" aria-label="Map zoom"><button id="map-zoom-in" class="icon-btn" aria-label="Zoom in"><i class="bi bi-plus-lg" aria-hidden="true"></i></button><button id="map-zoom-out" class="icon-btn" aria-label="Zoom out"><i class="bi bi-dash-lg" aria-hidden="true"></i></button></div>
+</div>
+<div id="map-tools" class="utility-popover" hidden role="dialog" aria-labelledby="map-tools-title">
+    <div class="popover-heading">
+        <h2 id="map-tools-title" class="map-tools-title"><i class="bi bi-map" aria-hidden="true"></i>Map tools</h2>
+        <div class="map-heading-actions">
+            <button id="home-view" class="text-btn symbol-action" type="button" aria-label="Fit walk on map" title="Fit walk"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i></button>
+            <button class="settings-btn" type="button" data-close-popover aria-label="Close map tools"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </div>
+    </div>
+    <section id="tools-walk-summary" aria-label="Your walk"></section>
+    <section class="map-layer-settings" aria-labelledby="map-layers-heading">
+        <h3 id="map-layers-heading" class="sr-only">Map layers</h3>
+        <div class="quick-map-controls">
+            <div class="tools-basemap-setting">
+                <span id="basemap-label" class="tools-section-label">Map appearance</span>
+                <div id="basemap" class="segmented-control ui-tabs" role="radiogroup" aria-labelledby="basemap-label">
+                    <label title="UOW Midnight Explorer"><input type="radio" name="basemap" value="dark" aria-label="Dark: UOW Midnight Explorer" checked><span><i class="bi bi-moon segment-icon" aria-hidden="true"></i><span class="segment-text">Dark</span></span></label>
+                    <label title="Outdoor light map"><input type="radio" name="basemap" value="light" aria-label="Light: Outdoor map"><span><i class="bi bi-sun segment-icon" aria-hidden="true"></i><span class="segment-text">Light</span></span></label>
+                    <label title="Aerial imagery"><input type="radio" name="basemap" value="aerial" aria-label="Aerial imagery"><span><i class="bi bi-layers segment-icon" aria-hidden="true"></i><span class="segment-text">Aerial</span></span></label>
+                </div>
+            </div>
+            <div id="tools-perspective-slot"></div>
+        </div>
+        <details id="tools-advanced" class="tools-advanced"><summary><i class="bi bi-sliders" aria-hidden="true"></i><span>Advanced settings</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+        <div class="tools-advanced-content"><div id="tools-settings-slot"></div><div class="tools-layer-options">
+        <div id="buildings-setting" class="setting-row layer-setting"><span id="buildings-label" class="setting-label"><i class="bi bi-buildings" aria-hidden="true"></i> Buildings</span><div id="layer-buildings" class="segmented-control ui-tabs" role="radiogroup" aria-labelledby="buildings-label"><label><input type="radio" name="buildings" value="on" checked><span>On</span></label><label><input type="radio" name="buildings" value="off"><span>Off</span></label></div></div>
+        <div class="setting-row layer-setting"><span id="route-layer-label" class="setting-label"><i class="lucide-icon lucide-route" aria-hidden="true"></i> Walk route</span><div id="layer-route" class="segmented-control ui-tabs" role="radiogroup" aria-labelledby="route-layer-label"><label><input type="radio" name="route-layer" value="on" checked><span>On</span></label><label><input type="radio" name="route-layer" value="off"><span>Off</span></label></div></div>
+        </div></div></details>
+        <details class="map-attribution"><summary><span class="tools-section-label">Attribution</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div id="map-attribution-content"><p>Paths © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></p></div></details>
+    </section>
+</div>
+<div id="walk-menu" class="utility-popover" hidden role="dialog" aria-label="Walk menu">
+    <div class="popover-heading"><strong>Your walk</strong><button class="settings-btn" data-close-popover aria-label="Close walk menu"><i class="bi bi-x-lg"></i></button></div>
+    <p id="walk-menu-progress" class="walk-note"></p>
+    <button id="show-route" class="walk-btn symbol-action ui-row"><i class="bi bi-signpost-split" aria-hidden="true"></i><span>Route overview</span></button>
+    <button id="undo-walk" class="walk-btn symbol-action ui-row" hidden><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span>Undo</span></button>
+</div>
+
+<dialog id="finish-walk-confirm" class="walk-dialog" aria-labelledby="finish-walk-title" aria-describedby="finish-walk-message">
+    <form method="dialog">
+        <h2 id="finish-walk-title">Finish this walk?</h2>
+        <p id="finish-walk-message">Your recorded visits will be kept.</p>
+        <div class="choice-actions">
+            <button class="walk-flow-button symbol-action" value="cancel" autofocus><i class="bi bi-arrow-left" aria-hidden="true"></i><span>Keep walking</span></button>
+            <button class="walk-btn walk-flow-button primary symbol-action" value="finish"><i class="bi bi-flag" aria-hidden="true"></i><span>Finish walk</span></button>
+        </div>
+    </form>
+</dialog>
+<dialog id="tree-share-dialog" class="walk-dialog" aria-labelledby="tree-share-title">
+    <form method="dialog" class="choice-actions">
+        <h2 id="tree-share-title">Share this tree</h2>
+        <label for="tree-share-link">Copy the tree link</label>
+        <input id="tree-share-link" type="url" readonly autofocus>
+        <button class="walk-flow-button symbol-action" type="submit"><i class="bi bi-check2" aria-hidden="true"></i><span>Done</span></button>
+    </form>
+</dialog>
+<dialog id="walk-location" aria-labelledby="walk-location-title">
+    <h2 id="walk-location-title">Use your location?</h2>
+    <p>Your current location is the starting point when available. You can also start from the campus starting tree.</p>
+    <div class="choice-actions">
+        <button id="enable-walk-location" class="walk-btn primary" type="button">Enable location</button>
+        <button id="start-without-location" class="walk-btn" type="button">Continue without location</button>
+    </div>
+</dialog>
+<div id="about-modal" class="about-modal" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
+    <div class="about-modal-card">
+        <svg class="welcome-landscape" viewBox="0 0 720 240" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false">
+            <defs>
+                <linearGradient id="welcome-sky-wash" x2="0" y2="1">
+                    <stop class="welcome-sky" stop-opacity=".36"/>
+                    <stop class="welcome-sky" offset="1" stop-opacity="0"/>
+                </linearGradient>
+                <linearGradient id="welcome-valley-haze" x2="0" y2="1">
+                    <stop class="welcome-mist" stop-opacity="0"/>
+                    <stop class="welcome-mist" offset=".54" stop-opacity=".58"/>
+                    <stop class="welcome-mist" offset="1" stop-opacity="0"/>
+                </linearGradient>
+                <path id="welcome-gum" d="M-1 1l.3-10-3-3c-3 1-6-1-5-3 1-3 4-3 6-3-1-3 2-5 5-4 3 0 5 2 5 4 4 0 5 3 3 5-1 2-4 2-6 1L1-8l.2 9z"/>
+                <path id="welcome-gum-slender" d="M-.8 1l.2-12-2-3c-4 1-7-1-6-4 1-2 4-3 6-3-1-3 1-5 4-5 3 0 5 2 4 4 3 0 5 2 5 4-1 2-3 3-6 3L1-10 1.1 1z"/>
+                <path id="welcome-bird-wings" d="M0 .2C-2.9-2.9-5.1-3.7-8-3.2c2.8.8 4.7 2 6.6 4.1L0 1.1C2.5-.7 4.7-1.8 7.6-1.7 5.1-2.9 2.4-2.2 0 .2z"/>
+                <path id="welcome-bird-body" d="M-3.1 1.7-.8.1 2.4-.1 3.7.5 1.1 1.3-.6 1.3z"/>
+            </defs>
+            <rect width="720" height="164" fill="url(#welcome-sky-wash)"/>
+            <path class="welcome-ridge-distant" d="M0 106c38-17 63-36 106-38 26-1 51 1 75-1 23-2 35 3 50 16 24 20 42 34 68 37 29 3 61-14 84-24 38-16 60-25 98-20 20 2 34 3 56-4 20-7 49-12 72-7 25 6 48 14 70 25l41 19v131H0z"/>
+            <path class="welcome-ridge-main" d="M0 92c22-4 46-10 63-22l20-13 19-6 25 1 11-3 24 1 12-2 17 3 12 3 8 11 12 7 9 15 19 11c18 22 45 34 66 32 26-2 50-11 77-10 27 0 47-10 63-20 28-17 62-14 88-5 22 8 37 12 58 12 34 0 72-10 117 12v121H0z"/>
+            <path class="welcome-ridge-face" d="M76 63l27-10 24 2 12-4 23 1 13-1 26 6 9 13 11 5 11 16-17-12-10-3-14-12-19-5-24 2-15-2-24 2-14 5z"/>
+            <rect y="87" width="720" height="108" fill="url(#welcome-valley-haze)"/>
+            <g class="welcome-forest">
+                <path d="M0 151c24-5 44-19 70-17 27 3 41 1 67-6 26-6 46 2 68 10 35 13 66 18 97 17 33-1 52-8 81-5 30 4 52 7 78 1 33-7 58-25 87-27 29-2 62 16 91 16 31 0 59-14 81-9v109H0z"/>
+                <use href="#welcome-gum" transform="translate(12 151) scale(.72)"/>
+                <use href="#welcome-gum-slender" transform="translate(26 145) scale(.88)"/>
+                <use href="#welcome-gum" transform="translate(39 140) scale(.49)"/>
+                <use href="#welcome-gum" transform="translate(54 137) scale(.78)"/>
+                <use href="#welcome-gum-slender" transform="translate(70 137) scale(.59)"/>
+                <use href="#welcome-gum" transform="translate(87 138) scale(.48)"/>
+                <use href="#welcome-gum-slender" transform="translate(126 132) scale(.47)"/>
+                <use href="#welcome-gum" transform="translate(140 131) scale(.62)"/>
+                <use href="#welcome-gum-slender" transform="translate(154 130) scale(.51)"/>
+                <use href="#welcome-gum" transform="translate(178 134) scale(.45)"/>
+                <use href="#welcome-gum" transform="translate(493 145) scale(.54)"/>
+                <use href="#welcome-gum-slender" transform="translate(511 137) scale(.62)"/>
+                <use href="#welcome-gum" transform="translate(528 132) scale(.47)"/>
+                <use href="#welcome-gum" transform="translate(541 129) scale(.78)"/>
+                <use href="#welcome-gum-slender" transform="translate(557 128) scale(.65)"/>
+                <use href="#welcome-gum" transform="translate(570 130) scale(.66)"/>
+                <use href="#welcome-gum-slender" transform="translate(584 133) scale(.42)"/>
+                <use href="#welcome-gum" transform="translate(679 137) scale(.62)"/>
+                <use href="#welcome-gum-slender" transform="translate(695 134) scale(.74)"/>
+                <use href="#welcome-gum" transform="translate(710 134) scale(.65)"/>
+            </g>
+            <g class="welcome-flock">
+                <g class="welcome-bird"><use class="welcome-wing" href="#welcome-bird-wings"/><use href="#welcome-bird-body"/></g>
+                <g class="welcome-bird"><use class="welcome-wing" href="#welcome-bird-wings"/><use href="#welcome-bird-body"/></g>
+                <g class="welcome-bird"><use class="welcome-wing" href="#welcome-bird-wings"/><use href="#welcome-bird-body"/></g>
+                <g class="welcome-bird"><use class="welcome-wing" href="#welcome-bird-wings"/><use href="#welcome-bird-body"/></g>
+                <g class="welcome-bird"><use class="welcome-wing" href="#welcome-bird-wings"/><use href="#welcome-bird-body"/></g>
+            </g>
+        </svg>
+        <div class="about-modal-head">
+            <div id="about-modal-title" class="about-modal-title">Welcome</div>
+            <span class="herbarium-mark"><img class="welcome-logo" src="src/icons/herbarium.svg" alt="Janet Cosh Herbarium" width="698" height="1330" decoding="async"></span>
+            <button id="about-modal-close" class="about-modal-close" type="button" aria-label="Close welcome">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <div id="about-modal-body" class="about-modal-body">
+            <div id="welcome-content" class="markdown-content">Loading welcome...</div>
+        </div>
+    </div>
+</div>
+
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="Tree images" aria-describedby="lightbox-help">
+    <span class="sr-only" id="lightbox-help">Pinch or use plus and minus to zoom. Use zero to reset and Escape to close.</span>
+    <div class="lightbox-toolbar">
+        <span id="lightbox-caption" aria-live="polite"></span>
+        <button class="close-lb settings-btn" aria-label="Close image viewer" type="button"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    </div>
+    <div id="lightbox-stage">
+        <img id="lightbox-img" alt="" draggable="false" hidden>
+    </div>
+    <p id="lightbox-status" role="status" hidden></p>
+</div>
+
+<style>@keyframes spin{to{transform:rotate(360deg)}}</style>
+<script src="./src/vendor/maplibre-gl.js"></script>
+<script src="./src/vendor/polygon-clipping.min.js"></script>
+<script src="./src/campus-scene.js"></script>
+<script src="./src/map-theme.js"></script>
+<script src="./src/map-label-layout.js"></script>
+<script src="./src/map-view.js"></script>
+<script src="./src/vendor/papaparse.min.js"></script>
+<script src="./src/vendor/marked.umd.js"></script>
+<script src="./src/vendor/purify.min.js"></script>
+<script src="./src/markdown.js"></script>
+<script src="./src/campus-routing.js"></script>
+<script src="./src/walk-navigation.js"></script>
+<script src="./src/location-tracker.js"></script>
+
+<script src="./src/walk-core.js"></script>
+<script src="./src/walk-session.js"></script>
+<script src="./src/walk-storage.js"></script>
+<script>
+// ── 0. MOBILE BOTTOM SHEET DRAG LOGIC ────────────────────────
+let resolveWalkingExperience;
+const walkingExperienceReady = new Promise(resolve=>{resolveWalkingExperience=resolve;});
+const uiPanel = document.getElementById('ui-panel');
+const dragHandleContainer = document.getElementById('drag-handle-container');
+const panelHeader = document.querySelector('.panel-header');
+let startY, startHeight, isDragging = false, sheetDragMoved = false, sheetDragPointerId = null, sheetDragTarget = null;
+let sheetDragLimits,draggedSheetHeight=null;
+let sheetState = 'half';
+function isSheetLayout() {
+    // Reserve enough room for a readable panel and a useful map, based on the user's text size.
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return document.documentElement.clientWidth < rem * 48;
+}
+function sheetHeights() {
+    const h=window.visualViewport?.height||window.innerHeight;
+    const panelStyle=getComputedStyle(uiPanel);
+    const safe=parseFloat(panelStyle.paddingBottom)||0;
+    const minTarget=parseFloat(panelStyle.getPropertyValue('--target-min'))||44;
+    const sheetMaximum=h*parseFloat(panelStyle.getPropertyValue('--sheet-expanded'));
+    const defaultHeight=h*parseFloat(panelStyle.getPropertyValue('--sheet-default'));
+    const peek=Math.min(sheetMaximum,Math.max(minTarget,dragHandleContainer.offsetHeight+panelHeader.offsetHeight)+safe);
+    let expanded=sheetMaximum;
+    const bodyStyle=getComputedStyle(document.querySelector('.panel-body'));
+    if(typeof walkView!=='undefined'&&walkView==='summary'){
+        const content=peek+document.getElementById('walk-summary').scrollHeight+parseFloat(bodyStyle.paddingTop)+parseFloat(bodyStyle.paddingBottom);
+        expanded=Math.min(expanded,Math.max(peek,content));
+    }
+    return {peek,half:Math.min(expanded,Math.max(peek,defaultHeight)),expanded};
+}
+function getSheetPeekHeight() { return sheetHeights().peek; }
+function setSheetHeight(height){
+    const value=height===null?'':`${height}px`;
+    if(document.body.style.getPropertyValue('--sheet-height')!==value)document.body.style.setProperty('--sheet-height',value);
+}
+function setSheetState(state, sync = true) {
+    sheetState = state;
+    if(isSheetLayout()&&typeof walkView!=='undefined'&&walkView==='walking')walkingDetailsOpen=state!=='peek'&&!walk.returning&&!!targetTree();
+    uiPanel.dataset.sheetState = state;
+    uiPanel.classList.toggle('sheet-hidden',state === 'peek' && isSheetLayout());
+    dragHandleContainer.setAttribute('aria-expanded',String(state !== 'peek'));
+    dragHandleContainer.setAttribute('aria-label',`Tree panel: ${state}. Activate to resize; use arrow keys for size.`);
+    if(typeof syncCardHeader==='function')syncCardHeader();
+    setSheetHeight(isSheetLayout()?sheetHeights()[state]:null);
+    if(typeof walkView !== 'undefined' && walkView==='walking')updateNavigationAction();
+    if(state==='peek'&&document.querySelector('.panel-body').contains(document.activeElement))dragHandleContainer.focus({preventScroll:true});
+    if(sync){if(typeof scheduleLayout==='function')scheduleLayout();if(typeof saveWalk==='function')saveWalk();}
+}
+function hideMobileSheet() { if(isSheetLayout()) setSheetState('peek'); }
+function showMobileSheet(height = null) { if(isSheetLayout()) setSheetState(height && height > sheetHeights().half ? 'expanded' : 'half'); }
+function beginPanelDrag(e) {
+    if(isDragging||!isSheetLayout() || (e.pointerType==='mouse' && e.button!==0))return;
+    startY=e.clientY;startHeight=uiPanel.getBoundingClientRect().height;isDragging=true;sheetDragMoved=false;
+    sheetDragLimits=sheetHeights();draggedSheetHeight=startHeight;
+    sheetDragPointerId=e.pointerId;sheetDragTarget=e.currentTarget;sheetDragTarget.setPointerCapture?.(e.pointerId);
+    document.body.classList.add('sheet-dragging');setSheetHeight(startHeight);
+}
+dragHandleContainer.addEventListener('pointerdown',beginPanelDrag);
+document.addEventListener('pointermove',e=>{
+    if(!isDragging||e.pointerId!==sheetDragPointerId)return;
+    if(e.cancelable)e.preventDefault();
+    const dy=startY-e.clientY;if(Math.abs(dy)>4)sheetDragMoved=true;
+    draggedSheetHeight=Math.max(sheetDragLimits.peek,Math.min(sheetDragLimits.expanded,startHeight+dy));
+    if(typeof scheduleLayout==='function')scheduleLayout();
+});
+function endPanelDrag(event){
+    if(!isDragging||event.pointerId!==sheetDragPointerId)return;isDragging=false;
+    if(sheetDragTarget?.hasPointerCapture?.(sheetDragPointerId))sheetDragTarget.releasePointerCapture(sheetDragPointerId);
+    sheetDragPointerId=null;sheetDragTarget=null;
+    const height=draggedSheetHeight;draggedSheetHeight=null;
+    document.body.classList.remove('sheet-dragging');
+    const nearest=Object.entries(sheetHeights()).sort((a,b)=>Math.abs(a[1]-height)-Math.abs(b[1]-height))[0][0];
+    setSheetState(event.type==='pointercancel'||!sheetDragMoved?sheetState:nearest);
+}
+document.addEventListener('pointerup',endPanelDrag);document.addEventListener('pointercancel',endPanelDrag);
+dragHandleContainer.addEventListener('click',()=>{if(sheetDragMoved){sheetDragMoved=false;return;}setSheetState({peek:'half',half:'expanded',expanded:'peek'}[sheetState]);});
+dragHandleContainer.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','Home','End','Enter',' '].includes(e.key)){e.preventDefault();setSheetState(e.key==='Home'?'peek':e.key==='End'?'expanded':e.key==='ArrowUp'?{peek:'half',half:'expanded',expanded:'expanded'}[sheetState]:e.key==='ArrowDown'?{peek:'peek',half:'peek',expanded:'half'}[sheetState]:{peek:'half',half:'expanded',expanded:'peek'}[sheetState]);}});
+document.body.classList.toggle('sheet-layout',isSheetLayout());
+
+// ── 1. MAP INIT, DYNAMIC MARKERS & AUTO-HIDE ─────────────────────────
+const UOW_CENTER = [-34.405179721817376, 150.87717061799876];
+function calcBounds() {
+    const isMob = isSheetLayout();
+    const baseLat = 0.005, baseLng = 0.009; // Tighter bounds for 80% coverage
+    return [
+        [UOW_CENTER[0] - baseLat * (isMob ? 1.5 : 1.1), UOW_CENTER[1] - baseLng * (isMob ? 1.3 : 1.1)],
+        [UOW_CENTER[0] + baseLat * (isMob ? 1.8 : 1.1), UOW_CENTER[1] + baseLng * (isMob ? 1.3 : 1.1)]
+    ];
+}
+
+let legacyOutdoor=false;
+try{legacyOutdoor=JSON.parse(localStorage.getItem('uowTreeWalkWalkingPreferences')||'{}').outdoor===true;}catch{}
+const mapView=new CampusMap({container:'map',center:UOW_CENTER,outdoor:legacyOutdoor,
+    onNotice:message=>{if(typeof showStatus==='function')showStatus(message);else document.getElementById('app-status').textContent=message;},
+    onTreeClick:id=>{if(walkView==='browse')selectBrowserTree(id,{fromMap:true});else {activateTree(id);if(walkingPreferences.autoCentreSelection)flyToVisible([treeById.get(id).lat,treeById.get(id).lng],19);}},
+    onTreePreview:id=>activateTree(id),
+    onMapClick:handleFeaturelessMapClick,
+    getLabelObstacles:getMapLabelObstacles,
+    getTreeStats:(tree,stop)=>typeof treeMarkerStats==='function'?treeMarkerStats(tree,stop):[]
+});
+const map=mapView.map;
+function getCampusBounds(){
+    if(mapView.boundary)return CampusScene.expandedBounds(mapView.boundary,2);
+    const b=calcBounds();return [[b[0][1],b[0][0]],[b[1][1],b[1][0]]];
+}
+function getMapLabelObstacles(){
+    const origin=document.getElementById('map').getBoundingClientRect();
+    return [...document.querySelectorAll('#ui-panel,#map-tools,#walk-menu,.map-controls button,#app-status')]
+        .filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden')
+        .map(el=>{const r=el.getBoundingClientRect();return {left:r.left-origin.left,right:r.right-origin.left,top:r.top-origin.top,bottom:r.bottom-origin.top};});
+}
+map?.setMaxBounds(getCampusBounds());
+mapView.boundaryReady?.then(()=>{if(mapView.boundary)map?.setMaxBounds(getCampusBounds());});
+function getMapPadding(){
+    const style=getComputedStyle(document.documentElement),rem=parseFloat(style.fontSize),v=window.visualViewport;
+    const viewport=document.getElementById('map').getBoundingClientRect(),w=viewport.width,h=viewport.height;
+    const safe=side=>parseFloat(style.getPropertyValue(`--safe-${side}`))||0;
+    const visibleLeft=v?.offsetLeft||0,visibleTop=v?.offsetTop||0;
+    const padding={
+        top:Math.max(rem,visibleTop+safe('top')-viewport.top),
+        right:Math.max(rem,viewport.right-visibleLeft-(v?.width||w)+safe('right')),
+        bottom:Math.max(rem,viewport.bottom-visibleTop-(v?.height||h)+safe('bottom')),
+        left:Math.max(rem,visibleLeft+safe('left')-viewport.left)
+    };
+    const inspector=document.getElementById('map-tools'),overlay=inspector.hidden?uiPanel:inspector;
+    if((overlay===inspector||!isSheetLayout())&&getComputedStyle(overlay).visibility!=='hidden'){
+        const r=overlay.getBoundingClientRect();
+        const bottomPanel=overlay===inspector&&inspector.dataset.placement!=='side';
+        if(bottomPanel)padding.bottom=Math.max(padding.bottom,h-(r.top-viewport.top)+rem);
+        else if((r.left+r.right)/2<viewport.left+w/2)padding.left=Math.max(rem,r.right-viewport.left+rem);
+        else padding.right=Math.max(rem,viewport.right-r.left+rem);
+    }
+    // Keep a non-empty camera viewport at very large text sizes.
+    for(const [a,b,size]of [['left','right',w],['top','bottom',h]]){
+        const total=padding[a]+padding[b],limit=Math.max(0,size-1);
+        if(total>limit){padding[a]*=limit/total;padding[b]*=limit/total;}
+    }
+    const buttons=[...document.querySelectorAll('.map-controls button,#app-status')].filter(el=>el.getClientRects().length);
+    const menu=document.getElementById('walk-menu');if(!menu.hidden)buttons.push(menu);
+    const obstacles=buttons.map(el=>{const r=el.getBoundingClientRect();return {left:r.left-viewport.left,right:r.right-viewport.left,top:r.top-viewport.top,bottom:r.bottom-viewport.top};});
+    const free=CampusMap.unobstructedViewport({left:padding.left,right:w-padding.right,top:padding.top,bottom:h-padding.bottom},obstacles,rem*.5);
+    if(free)Object.assign(padding,{left:free.left,right:w-free.right,top:free.top,bottom:h-free.bottom});
+    return Object.fromEntries(Object.entries(padding).map(([key,value])=>[key,Math.round(value)]));
+}
+function flyToVisible(latlng,zoom,options={}){mapView.focus(latlng,zoom??mapView.getZoom(),getMapPadding(),options);}
+function fitHomeView(options={}){mapView.fitBounds(getWalkBounds(),getMapPadding(),options);}
+function recenterVisibleMap(options={}){if(activeTree)flyToVisible([activeTree.lat,activeTree.lng],mapView.getZoom(),options);else fitHomeView(options);}
+function getWalkBounds(){
+    const navigating=typeof walk!=='undefined'&&['active','paused','saved'].includes(walk.status);
+    const route=navigating?(walk.returning?[returnPoint()]:pendingTrees()):(currentRoute.length?currentRoute:treeData);
+    const points=route.map(t=>[t.lng,t.lat]);
+    if(navigating&&points.length){const origin=walkOrigin();points.push([origin.lng,origin.lat]);}
+    if(!points.length)return getCampusBounds();
+    const west=Math.min(...points.map(p=>p[0])),east=Math.max(...points.map(p=>p[0])),south=Math.min(...points.map(p=>p[1])),north=Math.max(...points.map(p=>p[1]));
+    const dx=Math.max(.0001,(east-west)*.12),dy=Math.max(.0001,(north-south)*.12);
+    return [[west-dx,south-dy],[east+dx,north+dy]];
+}
+
+let treeData = [], currentRoute = [];
+const treeById = new Map();
+const NEARBY_LABEL_DISTANCE = 25;
+const NEARBY_LABEL_LIMIT = 5;
+const treeLinksCache = new Map();
+let treeLinksPromise = null;
+let endpointLabelHideTimer = null;
+let endpointTwoFingerHoldTimer = null;
+const visitedStops = new Set();
+const discoveries = new Set();
+let userLoc = null;
+const hapticAlertedTreeIds = new Set();
+let lastHapticAt = 0;
+let campusNetwork = new CampusRouting.CampusNetwork();
+let networkSegments = [];
+let activeTreeId = null;
+let activeTree = null;
+let lastUserRouteRenderLoc = null;
+let gpsUpdateQueued = false;
+const customSettings = {
+    haptics: true,
+    repeatPaths: false,
+    nearbyLabels: false,
+    campusPaths: true
+};
+const CUSTOM_SETTINGS_KEY = 'uowTreeWalkCustomSettings';
+const WELCOME_SEEN_KEY = 'uowTreeWalkWelcomeSeen';
+let dialogReturnFocus = null;
+
+function loadCustomSettings() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(CUSTOM_SETTINGS_KEY) || '{}');
+        Object.assign(customSettings, {
+            haptics: saved.haptics !== false,
+            repeatPaths: saved.repeatPaths === true,
+            nearbyLabels: saved.nearbyLabels === true,
+            campusPaths: saved.campusPaths !== false
+        });
+    } catch (e) {
+        customSettings.haptics = true;
+        customSettings.repeatPaths = false;
+        customSettings.nearbyLabels = false;
+        customSettings.campusPaths = true;
+    }
+}
+
+function saveCustomSettings() {
+    try { localStorage.setItem(CUSTOM_SETTINGS_KEY, JSON.stringify(customSettings)); } catch (e) {}
+}
+
+function syncCustomSettingsUI() {
+    const haptics = document.getElementById('custom-haptics');
+    const repeatPaths = document.getElementById('custom-repeat-paths');
+    const nearbyLabels = document.getElementById('custom-nearby-labels');
+    const campusPaths = document.getElementById('custom-campus-paths');
+    if (haptics) haptics.checked = customSettings.haptics;
+    if (repeatPaths) repeatPaths.checked = customSettings.repeatPaths;
+    if (nearbyLabels) nearbyLabels.checked = customSettings.nearbyLabels;
+    if (campusPaths) campusPaths.checked = customSettings.campusPaths;
+}
+
+function syncCampusPathsLayer(){mapView.setPathsVisible(customSettings.campusPaths);}
+function bindCustomSettings() {
+    loadCustomSettings();
+    syncCustomSettingsUI();
+    syncCampusPathsLayer();
+
+    [
+        ['custom-haptics', 'haptics'],
+        ['custom-repeat-paths', 'repeatPaths'],
+        ['custom-nearby-labels', 'nearbyLabels'],
+        ['custom-campus-paths', 'campusPaths']
+    ].forEach(([id, key]) => {
+        document.getElementById(id)?.addEventListener('change', event => {
+            customSettings[key] = event.target.checked;
+            saveCustomSettings();
+            if (key === 'nearbyLabels') updateDynamicGPSContexts();
+            if (key === 'repeatPaths') generateSmartRoutes({force:true});
+            if (key === 'campusPaths') syncCampusPathsLayer();
+            syncCustomSettingsUI();
+        });
+    });
+
+    document.getElementById('custom-welcome')?.addEventListener('click', () => {
+        closeUtility();
+        openAboutModal();
+    });
+}
+
+const DEG = Math.PI / 180;
+function getDistance(lat1, lon1, lat2, lon2) {
+    const p1 = lat1*DEG, p2 = lat2*DEG;
+    const dp = (lat2-lat1)*DEG, dl = (lon2-lon1)*DEG;
+    const a = Math.sin(dp/2)**2 + Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
+    return 6371e3 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function escapeHTML(value) {
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+}
+
+async function loadWelcomeContent() {
+    const body = document.getElementById('welcome-content');
+    try {
+        const response = await fetch('about.md');
+        if (!response.ok) throw new Error('Welcome content is unavailable');
+        const content = renderMarkdown(await response.text());
+        if (!content.firstElementChild && !content.textContent.trim()) throw new Error('Welcome content is empty');
+        body.replaceChildren(content);
+    } catch {
+        const message = document.createElement('p');
+        message.textContent = 'Welcome is not available.';
+        body.replaceChildren(message);
+    }
+}
+
+function normalizeTreeLinkKey(value) {
+    return String(value ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function safeExternalURL(value) {
+    try {
+        const url = new URL(String(value ?? ''), window.location.href);
+        return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+    } catch (e) {
+        return '';
+    }
+}
+
+function getTreeLinks(treeName) {
+    return treeLinksCache.get(normalizeTreeLinkKey(treeName)) || [];
+}
+
+function loadTreeLinks() {
+    if (!treeLinksPromise) {
+        treeLinksPromise = fetch('src/trees_links.json')
+            .then(r => r.ok ? r.json() : [])
+            .then(records => {
+                treeLinksCache.clear();
+                (Array.isArray(records) ? records : []).forEach(record => {
+                    const links = Array.isArray(record.more_info)
+                        ? record.more_info
+                            .map(link => ({ label: String(link.label || '').trim(), url: safeExternalURL(link.url) }))
+                            .filter(link => link.label && link.url)
+                        : [];
+                    if (record.name && links.length) treeLinksCache.set(normalizeTreeLinkKey(record.name), links);
+                });
+                return treeLinksCache;
+            })
+            .catch(() => treeLinksCache);
+    }
+    return treeLinksPromise;
+}
+
+// ── 2. CAMPUS PATHS & ADVANCED SNAP GEOMETRY ──────────────────
+let campusPathsData = null;
+let campusPathBounds = null;
+fetch('campus_paths.geojson').then(response => {
+    if (!response.ok) throw Error('Campus paths unavailable');
+    return response.json();
+}).then(data => {
+    campusNetwork = new CampusRouting.CampusNetwork(data);
+    networkSegments = campusNetwork.segments;
+    campusPathsData = data;
+    if(data.features.length)campusPathBounds=CampusScene.bounds(data.features.map(feature=>feature.geometry.coordinates));
+    mapView.setPaths(data);
+    syncCampusPathsLayer();
+}).catch(async () => {
+    await walkingExperienceReady;
+    showStatus('Campus paths unavailable. You can still browse trees and record visits.');
+}).then(loadTreeCSV);
+
+function loadTreeCSV() {
+    if (typeof Papa === 'undefined') {
+        walkingExperienceReady.then(showDataError);
+        return;
+    }
+    Papa.parse('src/trees.csv', {
+        download: true, header: true, skipEmptyLines: true,
+        error() { walkingExperienceReady.then(()=>showDataError()); },
+        async complete({ data }) {
+            await loadTreeLinks();
+            treeData = data
+                .filter(r => r.Latitude?.trim() && r.Longitude?.trim() && Math.abs(Number(r.Latitude)) <= 90 && Math.abs(Number(r.Longitude)) <= 180)
+                .map((r, i) => ({
+                    key: TreeWalkCore.stableId(r), legacyKey: TreeWalkCore.legacyId(r), id: i + 1, lat: parseFloat(r['Latitude']), lng: parseFloat(r['Longitude']),
+                    name: r['Common Name'] || 'Unknown Tree', scientific: r['Scientific Name'] || 'Unknown Species',
+                    family: r['Family'] || 'Unknown Family', features: r['Features'] || '',
+                    img: r['Photo Filename'] ? `photos/${r['Photo Filename']}` : null,
+                    moreInfo: getTreeLinks(r['Common Name'])
+                }));
+            treeById.clear();
+            treeData.forEach(tree => treeById.set(tree.id, tree));
+            buildMapMarkers();
+            await walkingExperienceReady;
+            initializeWalkExperience();
+        }
+    });
+}
+
+function updateMarkerStyle(id){mapView.setTreeState(id,{active:activeTreeId===id,current:typeof walk!=='undefined'&&walk.target===id,visited:typeof walk!=='undefined'&&treeWasVisited(id),skipped:typeof walk!=='undefined'&&walk.skipped.has(id)});}
+
+function getMoreInfoHTML(tree, alaURL) {
+    const links = [
+        ...(Array.isArray(tree.moreInfo) ? tree.moreInfo : []),
+        { label: 'Search ALA', url: alaURL }
+    ];
+    if (!links.length) return '';
+    return `<div class="plant-resource-list">${links.map(link=>{
+        const meta=plantResourceMeta(link.label);
+        return `<a class="plant-resource" href="${escapeHTML(link.url)}" target="_blank" rel="noopener noreferrer"><i class="bi bi-${meta.icon} resource-icon" aria-hidden="true"></i><span><strong>${escapeHTML(link.label)}</strong>${meta.description?`<small>${escapeHTML(meta.description)}</small>`:''}</span><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i><span class="sr-only">Opens in a new tab</span></a>`;
+    }).join('')}</div>`;
+}
+
+// ── HTML Injector for Dedicated Detail View ──
+function getDetailsHTML(tree){
+    const idx=currentRoute.findIndex(t=>t.id===tree.id);
+    const gallery=treeGalleryHTML(tree);
+    const detour=WalkSession.unfinished(walk.status);
+    const walkLabel=detour?'Detour to this tree':'Walk to this tree';
+    return `<article class="detail-card"><div class="detail-scroll"><div class="tree-hero${gallery?'':' without-image'}">${gallery}<div class="detail-head"><div class="tree-names"><h2 class="detail-title">${escapeHTML(tree.name)}</h2><p class="detail-botany"><em class="detail-sci">${escapeHTML(tree.scientific)}</em><span class="detail-family-inline"> <span aria-hidden="true">·</span> Family: ${escapeHTML(tree.family)}</span></p></div>${idx>=0?`<span class="detail-badge">Stop ${idx+1}</span>`:''}</div></div>
+        <div class="plant-tabs ui-tabs" role="tablist" aria-label="Plant information">
+            <button type="button" id="plant-tab-overview" role="tab" aria-label="Overview" title="Overview" aria-selected="${treeDetailTab==='overview'}" aria-controls="plant-overview" tabindex="${treeDetailTab==='overview'?0:-1}" onclick="selectPlantTab('overview')" onkeydown="plantTabKeydown(event)">${actionHTML('book','Overview')}</button>
+            <button type="button" id="plant-tab-resources" role="tab" aria-label="Plant resources" title="Plant resources" aria-selected="${treeDetailTab==='resources'}" aria-controls="plant-resources" tabindex="${treeDetailTab==='resources'?0:-1}" onclick="selectPlantTab('resources')" onkeydown="plantTabKeydown(event)">${actionHTML('link-45deg','Plant resources')}</button>
+        </div>
+        <section id="plant-overview" class="plant-tab-panel" role="tabpanel" aria-labelledby="plant-tab-overview" tabindex="0" ${treeDetailTab==='overview'?'':'hidden'}>
+            <section class="tree-family"><h3>${actionHTML('flower1','Family')}</h3><p class="about-value">${escapeHTML(tree.family)}</p></section>
+            <section class="feature-info"><h3 class="about-title">${actionHTML('list-ul','Identifying features')}</h3><p class="about-value identifying-features">${escapeHTML(tree.features)}</p></section>
+            <div class="detail-walk-slot"><button class="walk-btn symbol-action detail-walk ui-row" id="detail-walk" type="button" onclick="walkToTree(${tree.id})" aria-label="${walkLabel}">${actionHTML('footprints')}<span class="detail-sidebar-label">${walkLabel}</span><span class="detail-sheet-label">${detour?'Detour to tree':'Walk to tree'}</span><span class="detail-action-short">${detour?'Detour':'Walk'}</span></button></div>
+            <button class="text-btn symbol-action ui-row" id="detail-undo-skip" type="button" onclick="undoWalkAction(${tree.id})" ${walk.skipped.has(tree.id)?'':'hidden'}>${actionHTML('arrow-counterclockwise','Undo skip')}</button>
+        </section>
+        <div class="detail-inline-actions"></div><details class="plant-learn-more" ontoggle="plantDisclosureToggled(this)"><summary>${actionHTML('link-45deg','Learn more')}<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+            <section id="plant-resources" class="plant-tab-panel" role="tabpanel" aria-labelledby="plant-tab-resources" tabindex="0" ${treeDetailTab==='resources'?'':'hidden'}>${getMoreInfoHTML(tree,`https://bie.ala.org.au/search?q=${encodeURIComponent(tree.scientific)}`)}</section>
+        </details></div>
+        <div class="detail-actions detail-footer"><div class="detail-primary-actions" hidden><button id="detail-share" class="text-btn symbol-action detail-share" type="button" onclick="shareTree(${tree.id})" aria-label="Share this tree" hidden>${actionHTML('box-arrow-up','Share')}</button></div><div class="popup-btns"><button class="pb pb-visit" id="bv-${tree.id}">Mark as Visited</button></div></div></article>`;
+}
+
+function buildMapMarkers(){mapView.setTrees(treeData);treeData.forEach(tree=>updateMarkerStyle(tree.id));}
+function setRouteMode(mode){selectWalkMode(mode==='recommended'?'full':mode==='auto'?'nearby':mode);showBrowser();}
+
+function getRoutePointKey(point) {
+    return `${Number(point[0]).toFixed(6)},${Number(point[1]).toFixed(6)}`;
+}
+
+function getRouteSegmentKey(a, b) {
+    const ak = getRoutePointKey(a), bk = getRoutePointKey(b);
+    return ak < bk ? `${ak}|${bk}` : `${bk}|${ak}`;
+}
+
+function addPathToRepeatCounts(path, counts, coordsByKey) {
+    if (!Array.isArray(path) || path.length < 2) return;
+    for (let i = 0; i < path.length - 1; i++) {
+        const a = path[i], b = path[i + 1];
+        if (!Array.isArray(a) || !Array.isArray(b)) continue;
+        const key = getRouteSegmentKey(a, b);
+        counts.set(key, (counts.get(key) || 0) + 1);
+        if (!coordsByKey.has(key)) coordsByKey.set(key, [a, b]);
+    }
+}
+
+function buildRepeatHighlights(repeatData){
+    const features=[],labels=[],placed=[];
+    repeatData.counts.forEach((count,key)=>{
+        if(count<2)return;
+        const coords=repeatData.coordsByKey.get(key);
+        features.push({type:'Feature',geometry:{type:'LineString',coordinates:coords.map(p=>[p[1],p[0]])},properties:{count}});
+        const mid=[(coords[0][0]+coords[1][0])/2,(coords[0][1]+coords[1][1])/2];
+        const screen=mapView.project(mid);
+        if(placed.some(p=>Math.hypot(screen.x-p.x,screen.y-p.y)<72))return;
+        placed.push(screen);
+        labels.push({type:'Feature',geometry:{type:'Point',coordinates:[mid[1],mid[0]]},properties:{label:`x${count}`}});
+    });
+    return {features,labels};
+}
+
+function formatTime(mins) {
+    if (mins >= 60) {
+        const hrs = Math.floor(mins / 60); const rem = mins % 60;
+        return rem > 0 ? `${hrs} hr ${rem} min` : `${hrs} hr`;
+    }
+    return `${mins} min`;
+}
+
+function routeEndpoints(){
+    const first=currentRoute[0],last=currentRoute[currentRoute.length-1];
+    return [first,last].filter((t,i)=>t&&(i===0||t.id!==first.id)).map((t,i)=>{
+        const start=i===0&&walk.mode!=='single';
+        return {type:'Feature',geometry:{type:'Point',coordinates:[t.lng,t.lat]},properties:{id:t.id,label:start?'Start':'End',color:start?'#2ea043':'#ED0A00'}};
+    });
+}
+function showEndpointLabels(duration=2800){mapView.showEndpointLabels(true);clearTimeout(endpointLabelHideTimer);endpointLabelHideTimer=setTimeout(hideEndpointLabels,duration);}
+function hideEndpointLabels(){mapView.showEndpointLabels(false);}
+
+function handleEndpointTwoFingerStart(event) {
+    if (!isSheetLayout() || event.touches?.length !== 2) return;
+    clearTimeout(endpointTwoFingerHoldTimer);
+    endpointTwoFingerHoldTimer = setTimeout(() => showEndpointLabels(3200), 650);
+}
+
+function handleEndpointTwoFingerEnd(event) {
+    if (!event.touches || event.touches.length < 2) clearTimeout(endpointTwoFingerHoldTimer);
+}
+
+const mapTouchTarget = document.getElementById('map');
+mapTouchTarget.addEventListener('touchstart', handleEndpointTwoFingerStart, { passive: true });
+mapTouchTarget.addEventListener('touchmove', handleEndpointTwoFingerEnd, { passive: true });
+mapTouchTarget.addEventListener('touchend', handleEndpointTwoFingerEnd, { passive: true });
+mapTouchTarget.addEventListener('touchcancel', handleEndpointTwoFingerEnd, { passive: true });
+
+function generateSmartRoutes(options = {}) { drawWalkingRoute(options); }
+
+function updateProgress() {
+    const p = TreeWalkCore.progress(currentRoute,visitedStops,walk.skipped);
+    document.getElementById('progress-fill').style.width=p.percent+'%';
+    document.getElementById('progress-text').textContent=`${p.done}/${p.total}`;
+}
+
+// ── 5. LIVE PROXIMITY TOOLTIPS & DISTANCES ─────────────────
+function getBearingDegrees(from, to) {
+    const lat1 = from.lat * DEG, lat2 = to.lat * DEG;
+    const deltaLng = (to.lng - from.lng) * DEG;
+    const y = Math.sin(deltaLng) * Math.cos(lat2);
+    const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(deltaLng);
+    return (Math.atan2(y, x) / DEG + 360) % 360;
+}
+
+function triggerNearbyHaptic(distance) {
+    if (!customSettings.haptics || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+    const now = Date.now();
+    if (now - lastHapticAt < 7000) return;
+    lastHapticAt = now;
+    navigator.vibrate(distance <= 10 ? [35, 45, 35] : 28);
+}
+
+function updateHapticProximity(proximityItems) {
+    if (!customSettings.haptics) return;
+    proximityItems.forEach(({ tree, distance }) => {
+        if (distance > 25) hapticAlertedTreeIds.delete(tree.id);
+    });
+
+    const nearest = proximityItems
+        .filter(item => item.distance <= 20 && !hapticAlertedTreeIds.has(item.tree.id))
+        .sort((a, b) => a.distance - b.distance)[0];
+
+    if (!nearest) return;
+    hapticAlertedTreeIds.add(nearest.tree.id);
+    triggerNearbyHaptic(nearest.distance);
+}
+
+function updateDynamicGPSContexts(){
+    if(!userLoc){clearNearbyLabels();return;}
+    const proximity=treeData.map(tree=>({tree,distance:getDistance(userLoc.lat,userLoc.lng,tree.lat,tree.lng)}));
+    if(walk.status!=='active'&&userLoc.accuracy<=35)updateHapticProximity(proximity);
+    const nearby=customSettings.nearbyLabels&&userLoc.accuracy<=50?proximity.filter(p=>p.distance<=NEARBY_LABEL_DISTANCE).sort((a,b)=>a.distance-b.distance).slice(0,NEARBY_LABEL_LIMIT):[];
+    mapView.setNearbyLabels(nearby.map(({tree,distance})=>({type:'Feature',geometry:{type:'Point',coordinates:[tree.lng,tree.lat]},properties:{label:`${tree.name} - ${Math.round(distance)}m`}})));
+    if(activeTree)updateDetailMiniCoords(activeTree);
+}
+
+const stopsList = document.getElementById('stops-list');
+const detailViewArea = document.getElementById('tree-detail-view');
+const detailContentArea = document.getElementById('detail-content-area');
+const detailMiniCoords = document.getElementById('detail-mini-coords');
+
+function updateDetailMiniCoords(tree) {
+    if (!detailMiniCoords || !tree) return;
+    const leg = walkingLeg(walkOrigin(),tree);
+    detailMiniCoords.innerHTML = userLoc&&userLoc.accuracy<=50 ? symbolMetric('footprints',formatDistance(leg.distance),`${formatDistance(leg.distance)} ${leg.network?'via paths':'direct estimate'}`) : actionHTML(userLoc?'exclamation-triangle':'geo-alt',userLoc?'Weak GPS':'GPS off');
+    detailMiniCoords.title=userLoc&&userLoc.accuracy<=50?'Walking distance from your location.':userLoc?'Waiting for accurate GPS.':'Enable location to see distance from you.';
+}
+function fitDetailSheetToContent() { if(isSheetLayout())setSheetState('half'); }
+
+function openAboutModal() {
+    const modal = document.getElementById('about-modal');
+    dialogReturnFocus = document.activeElement;
+    modal?.classList.add('show');
+    document.getElementById('about-modal-close')?.focus();
+}
+
+function closeAboutModal() {
+    try { localStorage.setItem(WELCOME_SEEN_KEY, 'true'); } catch (e) {}
+    const wasOpen = document.getElementById('about-modal')?.classList.contains('show');
+    document.getElementById('about-modal')?.classList.remove('show');
+    if(wasOpen)dialogReturnFocus?.focus();
+}
+
+function syncCardVisitedState(id) { renderSidebar(); }
+
+function updateDetailVisitButton(id) {
+    const btn = document.getElementById(`bv-${id}`);
+    if (!btn) return;
+    const undoSkip=document.getElementById('detail-undo-skip');
+    if(undoSkip){
+        if(!walk.skipped.has(id)&&document.activeElement===undoSkip)btn.focus({preventScroll:true});
+        undoSkip.hidden=!walk.skipped.has(id);
+    }
+    const isVisited = treeWasVisited(id);
+    btn.className = isVisited ? 'pb pb-unvisit symbol-action' : 'pb pb-visit symbol-action';
+    const icon=isVisited?'arrow-counterclockwise':'check2-circle';
+    btn.innerHTML = `${actionHTML(icon)}<span>${isVisited?'Undo visit':'Mark visited'}</span><span class="detail-action-short">${isVisited?'Undo':'Visit'}</span>`;
+    btn.setAttribute('aria-label',isVisited?'Undo visit':'Mark visited');
+    btn.title=isVisited?'Mark this tree unvisited':'Mark this tree visited';
+}
+
+function renderSidebar() { renderTreeCards(); updateProgress(); }
+
+stopsList.addEventListener('click', event => {
+    const card = event.target.closest('.tree-card')||event.target.closest('.tree-row')?.querySelector('.tree-card');
+    if (!card) return;
+    const id = Number(card.dataset.treeId);
+    const tree = treeById.get(id);
+    if (!tree) return;
+    if(event.target.closest('[data-tree-locate]')){
+        selectBrowserTree(id,{restore:true});
+        findTreeOnMap(id);
+    }else activateTree(id,{locate:true});
+});
+
+function activateTree(id, options = {}) {
+    if(!options.walking){
+        if(walkView!=='detail')detailReturnView=walkView==='browse'?'browse':walk.status==='active'?'walking':'home';
+    }
+    walkView=options.walking?'walking':'detail';
+    applyWalkView();
+    updateNavigation();
+    const prevActiveId = activeTreeId;
+    if(prevActiveId!==id)treeDetailTab='overview';
+    activeTreeId = id;
+    activeTree = treeById.get(id) || null;
+    
+    if (prevActiveId) updateMarkerStyle(prevActiveId);
+    if (activeTreeId) updateMarkerStyle(activeTreeId);
+
+    const tree = activeTree;
+    if (tree) {
+        updateDetailMiniCoords(tree);
+        detailContentArea.innerHTML = getDetailsHTML(tree);
+        syncPlantReaderLayout();
+        updateTreeStepper();
+        
+        // Setup Visit Toggle Button
+        const btn = document.getElementById(`bv-${id}`);
+        if (btn) {
+            btn.onclick = (e) => {
+                e.stopPropagation();
+                toggleVisited(id);
+                updateDetailVisitButton(id);
+            };
+        }
+        
+        updateDetailVisitButton(id);
+        if(!options.passive){
+            const heading=detailContentArea.querySelector('h2');heading?.setAttribute('tabindex','-1');heading?.focus({preventScroll:true});
+            document.querySelector('.detail-scroll').scrollTop=0;
+            if(!options.keepSheet)fitDetailSheetToContent();
+        }
+        if(options.locate&&map&&!mapView.contextLost)findTreeOnMap(id,false);
+    }
+    saveWalk();
+}
+
+window.backToList = () => {
+    const destination=walkView==='detail'?detailReturnView:walk.status==='active'?'walking':'home';
+    if(destination==='walking'){
+        walkingDetailsOpen=false;walkView='walking';renderWalkingDetails();setWalkView('walking');
+        if(isSheetLayout())setSheetState('peek');
+    }else{
+        const previous=activeTreeId;activeTreeId=null;activeTree=null;
+        if(previous)updateMarkerStyle(previous);
+        if(destination==='browse')showBrowser();else showHome();
+    }
+};
+
+function handleFeaturelessMapClick(){
+    closeUtility();
+}
+
+// ── 8. LOCATION TRACKER INTEGRATION ──────────────────────
+let locationTracker = null;
+const gpsButton = document.getElementById('gps-toggle');
+const LOCATION_PREF_KEY = 'uowTreeWalkLocationEnabledV1';
+let locationEnabled = true;
+try { locationEnabled = localStorage.getItem(LOCATION_PREF_KEY) !== 'false'; } catch {}
+
+function saveLocationPreference(enabled) {
+    locationEnabled = enabled;
+    try { localStorage.setItem(LOCATION_PREF_KEY, String(enabled)); } catch {}
+}
+
+// Helper functions
+function clearNearbyLabels(){mapView.setNearbyLabels([]);}
+
+function scheduleGPSRefresh(forceRouteRefresh = false) {
+    if (forceRouteRefresh) lastUserRouteRenderLoc = null;
+    if (gpsUpdateQueued || document.hidden) return;
+    gpsUpdateQueued = true;
+    requestAnimationFrame(() => {
+        gpsUpdateQueued = false;
+        if(document.hidden)return;
+        updateDynamicGPSContexts();
+        maybeRefreshWalkingRoute(forceRouteRefresh);
+    });
+}
+
+function resetGPSContext(quality = 'off', stopFollow = false) {
+    userLoc = null;
+    document.body.dataset.gpsQuality=quality;
+    if(typeof walk !== 'undefined') { if(stopFollow) navigation.follow = false; navigation.lastTrack=null; clearArrival(); updateNavigation(); }
+    if (activeTree) updateDetailMiniCoords(activeTree);
+    lastUserRouteRenderLoc = null;
+    clearNearbyLabels();
+    generateSmartRoutes({ force: true });
+}
+
+locationTracker = new LocationTracker({
+    onRender:(location,heading)=>{
+        const outside=location&&WalkNavigation.outsideCampus(location,campusPathBounds);
+        mapView.setGPS(outside?null:location,heading);
+    },
+    button: gpsButton,
+    onUserToggle: saveLocationPreference,
+    minFixInterval: 850,
+    highAccuracy: true,
+    timeout: 15000,
+    maximumAge: 5000,
+    onLocationFound: location => {
+        const firstReliable = !WalkNavigation.reliable(userLoc);
+        const wasWaitingForTreeGPS = waitingForTreeGPS();
+        const campus = mapView.boundary ? CampusScene.bounds(mapView.boundary.geometry.coordinates) : campusPathBounds;
+        if (WalkNavigation.reliable(location) && WalkNavigation.outsideCampus(location, campus)) {
+            if (document.body.dataset.gpsQuality !== 'outside') {
+                resetGPSContext('outside');
+                showStatus('Outside campus. Walk planning uses the campus starting tree.', false, 'gps');
+            }
+            return;
+        }
+        userLoc = location;
+        const firstFix = firstReliable && WalkNavigation.reliable(location);
+        handleWalkingLocation(location, firstFix);
+        if (!firstFix && wasWaitingForTreeGPS !== waitingForTreeGPS()) generateSmartRoutes({ force: true });
+        scheduleGPSRefresh();
+    },
+    onLocationError: error => {
+        resetGPSContext(error?.type === 'stale' ? 'stale' : 'off', error?.type === 'stopped' || error?.code === 1);
+        if (error?.type === 'stopped') {walk.resumeGPS=false;saveWalk();return;}
+        if (error?.code === 1 || error?.type === 'unsupported') {walk.resumeGPS=false;walk.gpsPlanPending=false;saveWalk();}
+        showStatus(error?.type === 'stale' ? 'Location is stale. Waiting for a fresh reading.' :
+            error?.code === 1 ? 'Location permission denied. You can continue from the selected tree.' :
+            error?.type === 'unsupported' ? 'Location is unavailable. Walk planning uses the campus starting tree.' :
+            'GPS unavailable. The watch will retry while this page is open.', false, 'gps');
+    }
+});
+
+bindCustomSettings();
+loadWelcomeContent();
+
+document.getElementById('about-modal-close')?.addEventListener('click', closeAboutModal);
+document.getElementById('about-modal')?.addEventListener('click', event => {
+    if (event.target.id === 'about-modal') closeAboutModal();
+});
+function syncWelcomeMotion() {
+    document.getElementById('about-modal').classList.toggle('motion-paused', document.hidden);
+}
+document.addEventListener('visibilitychange', syncWelcomeMotion);
+syncWelcomeMotion();
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') closeAboutModal();
+});
+
+document.getElementById('home-view').addEventListener('click', () => {
+    pauseFollow();
+    fitHomeView({animate: motionOK(), duration: 0.4, maxZoom: 18});
+});
+
+</script>
+<script src="./src/tree-reader.js"></script>
+<script src="./src/walk-experience.js"></script>
+<script>
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+}
+</script>
+</body>
+</html>
