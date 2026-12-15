@@ -55,11 +55,14 @@ try{
         await c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<1024});
         await c.evaluate(`document.documentElement.style.fontSize='${font}%';showHome();document.getElementById('route-options').open=true`);await settle();
         assert.equal(await c.evaluate('document.querySelector(".home-stop-preview").hidden'),true,'no empty Along the walk section after restoring exploration');
-        const ui=await c.evaluate(`(()=>{const body=document.querySelector('.panel-body'),summary=document.querySelector('#route-options summary').getBoundingClientRect(),close=document.getElementById('walk-exit').getBoundingClientRect(),controls=[...document.querySelectorAll('#route-options select,.planner-return,#walk-exit')],rects=controls.map(e=>e.getBoundingClientRect());return {overflow:body.scrollWidth>body.clientWidth||document.documentElement.scrollWidth>document.documentElement.clientWidth,clear:summary.right<=close.left+1,targets:rects.every(r=>r.width>=44&&r.height>=44),oneRow:rects[0].right<=rects[1].left&&rects[0].top<rects[1].bottom&&rects[1].top<rects[0].bottom,icons:[...document.querySelectorAll('.walk-planner .lucide-icon')].filter(e=>e.getClientRects().length).every(e=>getComputedStyle(e).maskImage.includes('/icons/'))}})()`);
-        assert.ok(!ui.overflow&&ui.clear&&ui.targets&&ui.oneRow&&ui.icons,`${width}@${font}: ${JSON.stringify(ui)}`);
+        assert.ok(await c.evaluate('!$("walk-exit").getClientRects().length&&!$("start-walk").getClientRects().length'), 'no actions for a nonexistent walk');
         await c.evaluate('document.getElementById("walk-return").click()');
         assert.equal(await c.evaluate('currentRoute.length'),0,'toggling return does not recreate an exited walk');
+        await c.evaluate('selectWalkMode("quick",false);showHome();$("route-options").open=true');
+        const ui=await c.evaluate(`(()=>{const body=document.querySelector('.panel-body'),summary=document.querySelector('#route-options summary').getBoundingClientRect(),close=document.getElementById('walk-exit').getBoundingClientRect(),controls=[...document.querySelectorAll('#route-options select,.planner-return,#walk-exit')],rects=controls.map(e=>e.getBoundingClientRect());return {overflow:body.scrollWidth>body.clientWidth||document.documentElement.scrollWidth>document.documentElement.clientWidth,clear:summary.right<=close.left+1,targets:rects.every(r=>r.width>=44&&r.height>=44),oneRow:rects[0].right<=rects[1].left&&rects[0].top<rects[1].bottom&&rects[1].top<rects[0].bottom,icons:[...document.querySelectorAll('.walk-planner .lucide-icon')].filter(e=>e.getClientRects().length).every(e=>getComputedStyle(e).maskImage.includes('/icons/'))}})()`);
+        assert.ok(!ui.overflow&&ui.clear&&ui.targets&&ui.oneRow&&ui.icons,`${width}@${font}: ${JSON.stringify(ui)}`);
         if(font===100&&[390,1440].includes(width))await capture(width===390?'mobile':'desktop');
+        await c.evaluate('exitSelectedWalk()');
         console.log(`${width}x${height}@${font}%: compact controls, header separation, icons and no overflow passed.`);
     }
     await c.evaluate('document.documentElement.style.fontSize=""');await c.call('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});await settle();

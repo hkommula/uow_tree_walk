@@ -120,10 +120,34 @@ try {
     })()`), 'wide tables scroll independently and active HTML is removed');
     await c.evaluate('closeAboutModal();openAboutModal()');
     assert.equal(await c.evaluate('document.querySelector("#welcome-content h1").textContent'), 'Markdown preview');
+    for (const [width,height,fontSize] of [[320,568,'100%'],[320,568,'200%'],[390,844,'200%'],[667,375,'100%']]) {
+        await c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
+        await c.evaluate(`(()=>{
+            document.documentElement.style.fontSize='${fontSize}';
+            const welcomeBody=document.getElementById('about-modal-body');
+            welcomeBody.scrollTop=welcomeBody.scrollHeight;
+            closeAboutModal();openAboutModal();
+        })()`);
+        assert.ok(await c.evaluate(`(()=>{
+            const close=document.getElementById('about-modal-close'), box=close.getBoundingClientRect();
+            return box.width>=44 && box.height>=44 && box.left>=0 && box.right<=innerWidth &&
+                close.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));
+        })()`), `Welcome can be closed at ${width}×${height} with ${fontSize} text`);
+        assert.ok(await c.evaluate(`(()=>{
+            const viewport=document.getElementById('about-modal-body');
+            const button=document.getElementById('app-update-check');
+            const area=viewport.getBoundingClientRect(), box=button.getBoundingClientRect();
+            return viewport.scrollTop===0 && box.height>=44 && box.left>=area.left && box.right<=area.right &&
+                box.top>=area.top && box.bottom<=area.bottom &&
+                button.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));
+        })()`), `Check for updates is visible and tappable at ${width}×${height} with ${fontSize} text`);
+    }
+    await c.evaluate('document.documentElement.style.removeProperty("font-size");document.getElementById("app-update-check").click()');
+    assert.match(await c.evaluate('document.getElementById("app-update-result").textContent'), /Local preview/);
     await serveWelcome('Not found', 404);
     assert.equal(await c.evaluate('document.getElementById("welcome-content").textContent'), 'Welcome is not available.');
     assert.deepEqual(c.errors, []);
-    console.log('Welcome GFM, images, narrow table layout, link safety, sanitisation and fetch fallback passed.');
+    console.log('Welcome Markdown, mobile update access, link safety, sanitisation and fetch fallback passed.');
 } finally {
     c.close();
 }

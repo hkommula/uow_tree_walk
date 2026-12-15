@@ -1,5 +1,21 @@
 # Tree Walk progress
 
+## Whole-app usability and workflow review
+
+- Review the planner, tree browser, reader, guidance, progress, settings, Welcome and updates across phone, tablet and desktop. Fix interaction and layout problems while preserving the existing design and saved walks.
+- Inspected the main views, including 200% text and short screens. Found a clipped Welcome header, overlapping controls, truncated route names, lost reading context and a single-tree selection committed before location confirmation.
+- Updated `index.html` and `src/walk-experience.js` for context-aware navigation, cancellable single-tree starts, empty search recovery, accurate detour/return labels and Map Tools dismissal.
+- Adjusted `src/glass.css` for compact map controls, readable estimates, the planner selector, enlarged Welcome header and narrow inspector actions. Updated typography checks in `tools/progressive-tools-qa.mjs`. Windows Python served WebP as binary data, so `tools/preview.py` now supplies the image MIME type used for offline caching. Offline reload and photo cache reset passed.
+- Preserved live GPS when selecting Explore Nearby, refreshed list distances on GPS changes, removed redundant resume and empty-route actions, and restored the inspector’s theme colours. New `tools/workflow-qa.mjs` checks passed for preview return, search recovery, cancel and Escape, scroll, keyboard focus, inspector dismissal and GPS changes. Expanded `tools/markdown-qa.mjs` checks passed at 320px with doubled text. `tools/change-walk-qa.mjs` checks both the empty and selected planner.
+- All 46 unit tests, the 59-layout browser smoke suite, the five-view visual suite and the local cached-build upgrade test passed. Chromium covered all basemaps, GPS simulation, touch, enlarged text, graphics recovery, no WebGL, offline use, an incomplete deployment, update deferral while walking and restoration of saved progress. Final checks in `tools/refinement-qa.mjs` cover the visible compact action label and the current unsaved-state icon.
+
+- The final high-density reader and storage failure checks passed. The workflow test now leaves the previous page before clearing test storage, so a pagehide save cannot carry another test’s walk into a fresh scenario. Two consecutive runs passed. JavaScript and Python syntax and whitespace checks passed. Physical iOS and Android testing and publishing are outside this local review.
+
+## Find Check for updates on mobile
+
+- Moved the build indicator and update controls above the Welcome text and restored the top scroll position when opening Welcome. This makes the existing action visible on mobile without having to scroll through the introduction.
+- Changed `index.html` and `src/glass.css`. The Welcome browser suite verified the control on narrow portrait and landscape screens and at 200% text, including reopening after scrolling. All 46 unit tests passed.
+
 ## GitHub Pages deployment and application updates
 
 - Generate release metadata from the deployed commit and give local app and map resources content-addressed URLs.

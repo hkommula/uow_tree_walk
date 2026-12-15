@@ -24,10 +24,10 @@ try{
         const heading=document.querySelector('.tools-progress-heading'),a=heading.firstElementChild.getBoundingClientRect(),b=heading.lastElementChild.getBoundingClientRect();
         const estimate=getComputedStyle(document.querySelector('.tools-progress-estimate'));
         const stats=document.querySelector('.tools-progress-stats').getBoundingClientRect();
-        return Math.abs(a.top+a.height/2-b.top-b.height/2)<1&&Math.abs(parseFloat(estimate.fontSize)-9.6)<.1&&
+        return Math.abs(a.top+a.height/2-b.top-b.height/2)<1&&parseFloat(estimate.fontSize)>=12&&
             estimate.color==='rgb(184, 200, 221)'&&stats.top-heading.getBoundingClientRect().bottom>=10&&
             !!document.querySelector('#route-layer-label .lucide-route');
-    })()`),'progress heading, smaller estimates and route icon');
+    })()`),'progress heading, readable estimates and route icon');
     assert.equal(await c.evaluate('document.getElementById("campus-map-style")'),null);
     assert.equal(await c.evaluate('document.getElementById("walk-pace")'),null);
     assert.equal(await c.evaluate('document.getElementById("arrival-threshold")'),null);

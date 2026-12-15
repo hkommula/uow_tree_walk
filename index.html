@@ -289,12 +289,12 @@
                 <input id="custom-campus-paths" type="checkbox" checked>
             </label>
             <div class="custom-row">
-                <span><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> App data</span>
+                <span><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reset app data</span>
                 <span class="compact-control"><button id="clear-photo-cache" type="button" aria-label="Clear cache and reset Tree Walk">Clear cache</button></span>
             </div>
             <div class="custom-row">
-                <span><i class="bi bi-info-circle"></i> Welcome</span>
-                <span class="compact-control"><button id="custom-welcome" type="button" aria-label="View welcome and app information">View</button></span>
+                <span><i class="bi bi-info-circle" aria-hidden="true"></i> Welcome &amp; updates</span>
+                <span class="compact-control"><button id="custom-welcome" type="button" aria-label="View Welcome and check for updates">View</button></span>
             </div>
             </div>
         </div>
@@ -318,9 +318,9 @@
             </div>
             <div class="walk-overview"><p id="home-walk-type" class="selected-walk">Quick Walk</p><p class="walk-note" id="route-estimate">Preparing your walk&hellip;</p></div>
             <section class="walk-planner" aria-label="Plan your walk">
-                <details class="route-options" id="route-options"><summary><span class="symbol-action"><i class="lucide-icon lucide-route" aria-hidden="true"></i> Change walk</span><i class="lucide-icon lucide-chevron-down planner-disclosure-icon" aria-hidden="true"></i><span id="route-label" class="sr-only">15 minutes</span></summary>
+                <details class="route-options" id="route-options"><summary><span class="symbol-action"><i class="lucide-icon lucide-route" aria-hidden="true"></i><span id="planner-action">Change walk</span></span><i class="lucide-icon lucide-chevron-down planner-disclosure-icon" aria-hidden="true"></i><span id="route-label" class="sr-only">15 minutes</span></summary>
                 <div class="planner-row">
-                    <label class="field"><span class="sr-only">Choose a walk</span><span class="compact-control compact-select planner-select"><select id="walk-mode">
+                    <label class="field"><span class="sr-only">Choose a walk</span><span class="compact-control compact-select planner-select"><span id="selected-walk-name" aria-hidden="true">Quick Walk</span><select id="walk-mode">
                         <option value="" disabled>Choose a walk</option>
                         <option value="quick" selected>Quick Walk &middot; ~15 min</option>
                         <option value="casual">Casual Walk &middot; ~30 min</option>
@@ -451,10 +451,11 @@
 </dialog>
 <dialog id="walk-location" aria-labelledby="walk-location-title">
     <h2 id="walk-location-title">Use your location?</h2>
-    <p>Your current location is the starting point when available. You can also start from the campus starting tree.</p>
+    <p>Start from your location or the campus starting tree.</p>
     <div class="choice-actions">
         <button id="enable-walk-location" class="walk-btn primary" type="button">Enable location</button>
-        <button id="start-without-location" class="walk-btn" type="button">Continue without location</button>
+        <button id="start-without-location" class="walk-btn" type="button">Use starting tree</button>
+        <button id="cancel-walk-start" class="text-btn" type="button">Cancel</button>
     </div>
 </dialog>
 <div id="about-modal" class="about-modal" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
@@ -519,13 +520,13 @@
             </button>
         </div>
         <div id="about-modal-body" class="about-modal-body">
-            <div id="welcome-content" class="markdown-content">Loading welcome...</div>
-            <footer class="about-release">
+            <div class="about-release">
                 <span id="app-version">Local preview</span>
                 <button id="app-update-check" type="button" class="walk-btn">Check for updates</button>
                 <span id="app-update-result" role="status"></span>
                 <button id="app-update-about-apply" type="button" class="walk-btn" hidden>Update</button>
-            </footer>
+            </div>
+            <div id="welcome-content" class="markdown-content">Loading welcome...</div>
         </div>
     </div>
 </div>
@@ -803,7 +804,7 @@ function bindCustomSettings() {
     });
 
     document.getElementById('custom-welcome')?.addEventListener('click', () => {
-        closeUtility();
+        closeUtility(true);
         openAboutModal();
     });
 }
@@ -939,7 +940,7 @@ function getMoreInfoHTML(tree, alaURL) {
 function getDetailsHTML(tree){
     const idx=currentRoute.findIndex(t=>t.id===tree.id);
     const gallery=treeGalleryHTML(tree);
-    const detour=WalkSession.unfinished(walk.status);
+    const detour=WalkSession.unfinished(walk.status)&&walk.target!==tree.id;
     const walkLabel=detour?'Detour to this tree':'Walk to this tree';
     return `<article class="detail-card"><div class="detail-scroll"><div class="tree-hero${gallery?'':' without-image'}">${gallery}<div class="detail-head"><div class="tree-names"><h2 class="detail-title">${escapeHTML(tree.name)}</h2><p class="detail-botany"><em class="detail-sci">${escapeHTML(tree.scientific)}</em><span class="detail-family-inline"> <span aria-hidden="true">·</span> Family: ${escapeHTML(tree.family)}</span></p></div>${idx>=0?`<span class="detail-badge">Stop ${idx+1}</span>`:''}</div></div>
         <div class="plant-tabs ui-tabs" role="tablist" aria-label="Plant information">
@@ -949,7 +950,7 @@ function getDetailsHTML(tree){
         <section id="plant-overview" class="plant-tab-panel" role="tabpanel" aria-labelledby="plant-tab-overview" tabindex="0" ${treeDetailTab==='overview'?'':'hidden'}>
             <section class="tree-family"><h3>${actionHTML('flower1','Family')}</h3><p class="about-value">${escapeHTML(tree.family)}</p></section>
             <section class="feature-info"><h3 class="about-title">${actionHTML('list-ul','Identifying features')}</h3><p class="about-value identifying-features">${escapeHTML(tree.features)}</p></section>
-            <div class="detail-walk-slot"><button class="walk-btn symbol-action detail-walk ui-row" id="detail-walk" type="button" onclick="walkToTree(${tree.id})" aria-label="${walkLabel}">${actionHTML('footprints')}<span class="detail-sidebar-label">${walkLabel}</span><span class="detail-sheet-label">${detour?'Detour to tree':'Walk to tree'}</span><span class="detail-action-short">${detour?'Detour':'Walk'}</span></button></div>
+            <div class="detail-walk-slot"><button class="walk-btn symbol-action detail-walk ui-row" id="detail-walk" data-detour="${detour}" type="button" onclick="walkToTree(${tree.id})" aria-label="${walkLabel}">${actionHTML('footprints')}<span class="detail-sidebar-label">${walkLabel}</span><span class="detail-sheet-label">${detour?'Detour to tree':'Walk to tree'}</span><span class="detail-action-short">${detour?'Detour':'Walk'}</span></button></div>
             <button class="text-btn symbol-action ui-row" id="detail-undo-skip" type="button" onclick="undoWalkAction(${tree.id})" ${walk.skipped.has(tree.id)?'':'hidden'}>${actionHTML('arrow-counterclockwise','Undo skip')}</button>
         </section>
         <div class="detail-inline-actions"></div><details class="plant-learn-more" ontoggle="plantDisclosureToggled(this)"><summary>${actionHTML('link-45deg','Learn more')}<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
@@ -1096,14 +1097,16 @@ function openAboutModal() {
     const modal = document.getElementById('about-modal');
     dialogReturnFocus = document.activeElement;
     modal?.classList.add('show');
+    document.getElementById('about-modal-body').scrollTop = 0;
     document.getElementById('about-modal-close')?.focus();
 }
 
 function closeAboutModal() {
-    try { localStorage.setItem(WELCOME_SEEN_KEY, 'true'); } catch (e) {}
     const wasOpen = document.getElementById('about-modal')?.classList.contains('show');
+    if (!wasOpen) return;
+    try { localStorage.setItem(WELCOME_SEEN_KEY, 'true'); } catch (e) {}
     document.getElementById('about-modal')?.classList.remove('show');
-    if(wasOpen)dialogReturnFocus?.focus();
+    dialogReturnFocus?.focus({preventScroll:true});
 }
 
 function syncCardVisitedState(id) { renderSidebar(); }
@@ -1139,8 +1142,14 @@ stopsList.addEventListener('click', event => {
 });
 
 function activateTree(id, options = {}) {
+    if(!treeById.has(id))return;
     if(!options.walking){
-        if(walkView!=='detail')detailReturnView=walkView==='browse'?'browse':walk.status==='active'?'walking':'home';
+        if(walkView!=='detail'){
+            detailReturnView=walkView;
+            if(walkView==='browse'){
+                browserReturn={id,sheet:sheetState,panel:document.querySelector('.panel-body').scrollTop,list:stopsList.scrollTop};
+            }
+        }
     }
     walkView=options.walking?'walking':'detail';
     applyWalkView();
@@ -1227,7 +1236,7 @@ function scheduleGPSRefresh(forceRouteRefresh = false) {
 function resetGPSContext(quality = 'off', stopFollow = false) {
     userLoc = null;
     document.body.dataset.gpsQuality=quality;
-    if(typeof walk !== 'undefined') { if(stopFollow) navigation.follow = false; navigation.lastTrack=null; clearArrival(); updateNavigation(); }
+    if(typeof walk !== 'undefined') { if(stopFollow) navigation.follow = false; navigation.lastTrack=null; clearArrival(); updateNavigation(); refreshBrowserOrigin(); }
     if (activeTree) updateDetailMiniCoords(activeTree);
     lastUserRouteRenderLoc = null;
     clearNearbyLabels();
@@ -1267,7 +1276,7 @@ locationTracker = new LocationTracker({
         if (error?.type === 'stopped') {walk.resumeGPS=false;saveWalk();return;}
         if (error?.code === 1 || error?.type === 'unsupported') {walk.resumeGPS=false;walk.gpsPlanPending=false;saveWalk();}
         showStatus(error?.type === 'stale' ? 'Location is stale. Waiting for a fresh reading.' :
-            error?.code === 1 ? 'Location permission denied. You can continue from the selected tree.' :
+            error?.code === 1 ? 'Location permission denied.' :
             error?.type === 'unsupported' ? 'Location is unavailable. Walk planning uses the campus starting tree.' :
             'GPS unavailable. The watch will retry while this page is open.', false, 'gps');
     }
@@ -1285,9 +1294,6 @@ function syncWelcomeMotion() {
 }
 document.addEventListener('visibilitychange', syncWelcomeMotion);
 syncWelcomeMotion();
-document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') closeAboutModal();
-});
 
 document.getElementById('home-view').addEventListener('click', () => {
     pauseFollow();
