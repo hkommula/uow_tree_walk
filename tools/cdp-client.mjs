@@ -1,8 +1,8 @@
 /* Minimal Chromium test transport; no browser automation dependency. */
-export async function connectBrowser(){
+export async function connectBrowser(targetId){
     const port=Number(process.env.TREEWALK_CDP_PORT)||9222;
     const tabs=await fetch(`http://127.0.0.1:${port}/json`).then(r=>r.json());
-    const ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl);
+    const ws=new WebSocket(tabs.find(t=>t.type==='page'&&(!targetId||t.id===targetId)).webSocketDebuggerUrl);
     await new Promise(r=>ws.addEventListener('open',r,{once:true}));
     const attachedAt=Date.now();
     let sequence=0;const pending=new Map(),errors=[],listeners=new Map();

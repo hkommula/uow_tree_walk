@@ -799,6 +799,28 @@ body[data-walk-view=walking] .direction-arrow,.current-walk-badge { border:0; ba
     isolation:isolate;
 }
 .about-modal-head { border-color:var(--border-soft); }
+.about-release {
+    display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2);
+    margin:var(--space-section); padding-block-start:var(--space-2);
+    border-block-start:1px solid var(--border-soft); color:var(--text-muted);
+    font-size:var(--type-caption);
+}
+#app-update-result { flex-basis:100%; }
+#app-update-result:empty { display:none; }
+#app-update {
+    position:fixed; z-index:1002;
+    inset-block-start:max(var(--update-top,var(--space)),calc(var(--safe-top) + var(--space-2)));
+    inset-inline:max(calc(var(--panel-width) + 2 * var(--space)),var(--safe-left))
+        max(calc(var(--touch) + 2 * var(--space)),var(--safe-right));
+    max-inline-size:22rem;
+    display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-1) var(--space-2);
+    padding:var(--space-1) var(--space-2); border:1px solid var(--border-soft);
+    border-radius:12px; background:#192734; color:#e8edf3; font-size:var(--type-caption);
+}
+.sheet-layout #app-update { inset-inline-start:max(var(--space),var(--safe-left)); }
+.compact-map #app-update { inset-inline-end:max(var(--space),var(--safe-right)); }
+#app-update[hidden],.about-release button[hidden] { display:none; }
+:is(#app-update,.about-release) button { min-block-size:44px; }
 .about-modal-close:hover { background:rgb(20 38 56 / .12); color:var(--text-main); }
 .welcome-landscape {
     --sky-wash:#a2b2c0;

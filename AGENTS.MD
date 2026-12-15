@@ -33,6 +33,13 @@ MapLibre GL JS 5.24.0 is the sole renderer. Do not reintroduce Leaflet or a seco
 watch. The MapLibre migration was explicitly requested by the user; the earlier
 Leaflet baseline is preserved on backup/leaflet-walking-20261111.
 
+GitHub Pages uses the Actions deployment and `tools/build-pages.mjs` to package
+the source with content-addressed local resources and a commit-based release ID.
+Edit `app-release.json` for version and update-policy changes. Local HTTP previews
+still run directly from the source tree. See `PAGES-DEPLOYMENT.md`.
+Use `appAsset('relative/path')` for local URLs read by browser scripts so the
+Pages package can bind those requests to the corresponding content hash.
+
 - index.html: app shell, draggable sheet, panel-aware camera helpers, GIS loading,
   canonical tree data, walking graph and shortest-path utilities, original detail card.
 - src/map-view.js: CampusMap owns the native MapLibre map, cached GeoJSON sources,

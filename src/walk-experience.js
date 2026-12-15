@@ -1090,7 +1090,13 @@ function updateAdaptiveLayout(){
     document.body.classList.toggle('browser-scroll-all',browserScrollAll);
     const finish=$('finish-walk');
     const statusTop=compact&&finish.parentElement===tools&&!finish.hidden?tools.getBoundingClientRect().bottom+rem*.5:rem;
-    $('app-status').style.setProperty('--status-top',`${statusTop}px`);
+    const status=$('app-status'),update=$('app-update');
+    status.style.setProperty('--status-top',`${statusTop}px`);
+    if(update&&!update.hidden){
+        const controlsBottom=compact?tools.getBoundingClientRect().bottom+rem*.5:statusTop;
+        const updateTop=Math.max(controlsBottom,status.getBoundingClientRect().bottom+rem*.5);
+        update.style.setProperty('--update-top',`${updateTop}px`);
+    }
     const mapRect=$('map').getBoundingClientRect();
     const navHeight=`${document.querySelector('.detail-nav').offsetHeight}px`;
     if(uiPanel.style.getPropertyValue('--reading-nav-height')!==navHeight)uiPanel.style.setProperty('--reading-nav-height',navHeight);

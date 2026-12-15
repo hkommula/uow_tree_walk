@@ -5,7 +5,7 @@
 (function(root,factory){const theme=factory();if(typeof module==='object'&&module.exports)module.exports=theme;else root.MidnightTheme=theme;})(typeof globalThis!=='undefined'?globalThis:this,function(){
     'use strict';
     const BRAND={navy:'#001641',red:'#ED0A00',blue:'#0033FF',white:'#FFFFFF'};
-    const GLYPHS=typeof document==='undefined'?'src/fonts/{fontstack}/{range}.pbf':new URL('./fonts/',document.currentScript?.src||location.href).href+'{fontstack}/{range}.pbf';
+    const GLYPHS=(typeof document==='undefined'?'src/fonts/':new URL(appAsset('src/fonts/'),document.baseURI).href)+'{fontstack}/{range}.pbf';
     const VECTOR_SOURCE={type:'vector',url:'https://tiles.openfreemap.org/planet',attribution:'<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'};
     const PALETTES={
         dark:{background:BRAND.navy,land:'#09254b',park:'#123b43',water:'#0a2b42',road:'#2d4a73',path:'#365577',building:'#34495d',building3d:'#8394a4',label:'#99afc9',text:'#f4f7fc',halo:'#001641'},

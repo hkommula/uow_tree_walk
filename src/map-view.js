@@ -21,7 +21,7 @@
     // The focused marker and its label have a locked screen-space relationship.
     const TREE_LABEL_GAP=5;
     const TREE_MARKER_STROKE={current:2.4,focused:1.5,visited:1.6};
-    const WORKER_URL=typeof document==='undefined'?'src/campus-scene-worker.js':new URL('./campus-scene-worker.js',document.currentScript.src).href;
+    const WORKER_URL=typeof document==='undefined'?'src/campus-scene-worker.js':new URL(appAsset('src/campus-scene-worker.js'),document.baseURI).href;
     const cameraEasing=t=>1-Math.pow(1-t,3);
     const empty=()=>({type:'FeatureCollection',features:[]});
     const collection=features=>({type:'FeatureCollection',features});
@@ -156,7 +156,7 @@
                     if(Date.now()-this.lastErrorAt>30000){this.lastErrorAt=Date.now();this.notice('Some map data could not load. Campus trees and loaded paths remain available.');}
                     options.onError?.(e.error);
                 });
-                this.boundaryReady=fetch('UOW_boundary.geojson').then(r=>{if(!r.ok)throw Error('Boundary unavailable');return r.json();}).then(data=>this.setBoundary(data)).catch(()=>this.notice('Campus outline could not load. Trees and walking routes remain available.'));
+                this.boundaryReady=fetch(appAsset('UOW_boundary.geojson')).then(r=>{if(!r.ok)throw Error('Boundary unavailable');return r.json();}).then(data=>this.setBoundary(data)).catch(()=>this.notice('Campus outline could not load. Trees and walking routes remain available.'));
             }catch(error){
                 this.showFallback('The map needs WebGL graphics support. You can still browse trees, start a walk and save your progress.');
             }

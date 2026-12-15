@@ -2,6 +2,11 @@
 <html lang="en">
 <head>
     <link rel="manifest" href="manifest.webmanifest">
+    <script>
+        const appRelease = /* release metadata */ null;
+        const appAssets = /* local asset paths */ {};
+        const appAsset = path => appAssets[path] || path;
+    </script>
     <link rel="apple-touch-icon" href="src/icons/app-192.png">
     <meta name="theme-color" content="#001641">
     <meta charset="UTF-8">
@@ -373,6 +378,11 @@
 </div>
 
 <div id="app-status" role="status" aria-live="polite"></div>
+<aside id="app-update" hidden aria-label="Tree Walk update">
+    <span id="app-update-message" role="status"></span>
+    <button id="app-update-apply" type="button" class="walk-btn">Update</button>
+    <button id="app-update-later" type="button" class="walk-btn">Later</button>
+</aside>
 <div class="map-controls">
     <button id="map-north" class="icon-btn map-compass" aria-label="Reset map to north" title="Reset map to north"><i class="bi bi-caret-up-fill" aria-hidden="true"></i><span aria-hidden="true">N</span></button>
     <button id="gps-toggle" class="icon-btn" title="Track my location" aria-pressed="false">
@@ -510,6 +520,12 @@
         </div>
         <div id="about-modal-body" class="about-modal-body">
             <div id="welcome-content" class="markdown-content">Loading welcome...</div>
+            <footer class="about-release">
+                <span id="app-version">Local preview</span>
+                <button id="app-update-check" type="button" class="walk-btn">Check for updates</button>
+                <span id="app-update-result" role="status"></span>
+                <button id="app-update-about-apply" type="button" class="walk-btn" hidden>Update</button>
+            </footer>
         </div>
     </div>
 </div>
@@ -652,7 +668,7 @@ function getCampusBounds(){
 }
 function getMapLabelObstacles(){
     const origin=document.getElementById('map').getBoundingClientRect();
-    return [...document.querySelectorAll('#ui-panel,#map-tools,#walk-menu,.map-controls button,#app-status')]
+    return [...document.querySelectorAll('#ui-panel,#map-tools,#walk-menu,.map-controls button,#app-status,#app-update')]
         .filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden')
         .map(el=>{const r=el.getBoundingClientRect();return {left:r.left-origin.left,right:r.right-origin.left,top:r.top-origin.top,bottom:r.bottom-origin.top};});
 }
@@ -809,7 +825,7 @@ function escapeHTML(value) {
 async function loadWelcomeContent() {
     const body = document.getElementById('welcome-content');
     try {
-        const response = await fetch('about.md');
+        const response = await fetch(appAsset('about.md'));
         if (!response.ok) throw new Error('Welcome content is unavailable');
         const content = renderMarkdown(await response.text());
         if (!content.firstElementChild && !content.textContent.trim()) throw new Error('Welcome content is empty');
@@ -840,7 +856,7 @@ function getTreeLinks(treeName) {
 
 function loadTreeLinks() {
     if (!treeLinksPromise) {
-        treeLinksPromise = fetch('src/trees_links.json')
+        treeLinksPromise = fetch(appAsset('src/trees_links.json'))
             .then(r => r.ok ? r.json() : [])
             .then(records => {
                 treeLinksCache.clear();
@@ -862,7 +878,7 @@ function loadTreeLinks() {
 // ── 2. CAMPUS PATHS & ADVANCED SNAP GEOMETRY ──────────────────
 let campusPathsData = null;
 let campusPathBounds = null;
-fetch('campus_paths.geojson').then(response => {
+fetch(appAsset('campus_paths.geojson')).then(response => {
     if (!response.ok) throw Error('Campus paths unavailable');
     return response.json();
 }).then(data => {
@@ -882,7 +898,7 @@ function loadTreeCSV() {
         walkingExperienceReady.then(showDataError);
         return;
     }
-    Papa.parse('src/trees.csv', {
+    Papa.parse(appAsset('src/trees.csv'), {
         download: true, header: true, skipEmptyLines: true,
         error() { walkingExperienceReady.then(()=>showDataError()); },
         async complete({ data }) {
@@ -1281,10 +1297,6 @@ document.getElementById('home-view').addEventListener('click', () => {
 </script>
 <script src="./src/tree-reader.js"></script>
 <script src="./src/walk-experience.js"></script>
-<script>
-if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./service-worker.js').catch(() => {});
-}
-</script>
+<script src="./src/app-updates.js"></script>
 </body>
 </html>

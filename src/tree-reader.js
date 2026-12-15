@@ -1,7 +1,7 @@
 /* Tree photographs, resources, keyboard tabs and image enlargement. */
 let mediaManifest={};
 let treeDetailTab='overview';
-const mediaReady=fetch('photos/optimized/manifest.json').then(r=>{if(!r.ok)throw Error('manifest');return r.json();}).then(data=>{mediaManifest=data;}).catch(()=>{});
+const mediaReady=fetch(appAsset('photos/optimized/manifest.json')).then(r=>{if(!r.ok)throw Error('manifest');return r.json();}).then(data=>{mediaManifest=data;}).catch(()=>{});
 
 function imageVariant(tree,size){return mediaManifest[tree.img]?.[size]||null;}
 function plantResourceMeta(label){
@@ -168,7 +168,7 @@ function zoomFromCentre(factor){
 }
 function displayLightboxImage(){
     const request=++imageRequest,{tree}=imageView;
-    const original=new URL(tree.img,document.baseURI).href;
+    const original=new URL(mediaManifest[tree.img]?.original||tree.img,document.baseURI).href;
     const preview=imageVariant(tree,'320');
     const fallback=preview?new URL(preview,document.baseURI).href:null;
     clearTimeout(imageLoadingTimer);

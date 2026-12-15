@@ -1,4 +1,14 @@
-# Mobile tree detail redesign
+# Tree Walk progress
+
+## GitHub Pages deployment and application updates
+
+- Generate release metadata from the deployed commit and give local app and map resources content-addressed URLs.
+- Audited the buildless app, legacy cache-first worker, local assets and V1 walk restoration. The deployment will preserve the existing storage format and wait for safe restart points.
+- Implemented Pages packaging and the deployment workflow, the network-first service worker, release checks and a small update control in Welcome. Existing walk storage keys and restoration stay in use.
+- The implementation spans `.github/workflows/deploy-pages.yml`, `app-release.json`, `tools/build-pages.mjs`, `service-worker.js`, the app shell, its update and asset loaders, and the Welcome styling. The verification is in `tests/pages-build.test.cjs` and `tools/update-qa.mjs`.
+- The production package, all 46 unit tests, script syntax checks and `git diff --check` passed.
+- Chromium exercised the real legacy worker, verified a new shell despite stale navigation HTML, retained the old shell after a failed deploy, reused unchanged assets, and checked silent, optional and mandatory policies. It also covered the polling and resume checks, offline reload, keeping a second tab intact, cleanup after it closed, and the update fallback without a service worker.
+- Publishing remains available through the new workflow after selecting GitHub Actions as the repository's Pages source. Browser verification used a local Pages-style project path.
 
 ## Guided Walk start and walking controls
 
