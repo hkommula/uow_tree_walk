@@ -65,13 +65,12 @@ test('one clipped building layer retains vector height fields and excludes dupli
     assert.equal(layers.filter(l=>l.type==='fill-extrusion').length,1);
     assert.equal(scene.paint['fill-extrusion-opacity'],.95,'near-opaque scene retains correct route/building ordering');
 });
-test('GPS accuracy geometry is closed, and an unknown compass creates no heading wedge',()=>{
+test('GPS uses one screen-space point with optional compass bearing',()=>{
     const location={lat:-34.406105,lng:150.878998,accuracy:20};
     const data=gpsFeatures(location,null);
-    assert.equal(data.features.length,2);
-    const ring=data.features.find(f=>f.properties.kind==='accuracy').geometry.coordinates[0];
-    assert.ok(Math.abs(ring[0][0]-ring.at(-1)[0])<1e-12&&Math.abs(ring[0][1]-ring.at(-1)[1])<1e-12);
-    assert.equal(gpsFeatures(location,0).features.filter(f=>f.properties.kind==='heading').length,1);
+    assert.equal(data.features.length,1);
+    assert.equal(data.features[0].properties.accuracy,20);
+    assert.equal(gpsFeatures(location,0).features[1].properties.bearing,0);
     assert.equal(gpsFeatures(null,null).features.length,0);
 });
 test('basemaps use public OpenFreeMap and NSW sources without commercial credentials',()=>{
@@ -81,4 +80,20 @@ test('basemaps use public OpenFreeMap and NSW sources without commercial credent
     assert.equal(source.tileSize,256);assert.equal(source.maxzoom,19);
     assert.match(source.tiles[0],/NSW_Imagery\/MapServer\/tile\/\{z\}\/\{y\}\/\{x\}/);
     assert.match(source.attribution,/Spatial Services/);
+});
+
+test('travel bearing ignores stationary noise and stale or implausible movement, and smooths across north',()=>{
+    const {travelBearing}=require('../src/walk-navigation.js');
+    const a={lat:-34.405,lng:150.88,accuracy:4,timestamp:10000};
+    const b={...a,lat:a.lat+.00009,timestamp:18000};
+    const course=(changes,previous)=>travelBearing(a,{...b,...changes},previous,18000);
+    assert.equal(course({}),0);
+    assert.equal(course({},355),355);
+    assert.ok(course({},340)>350);
+    assert.equal(course({speed:0}),null);
+    assert.equal(course({lat:a.lat+.00001}),null);
+    assert.equal(course({accuracy:35}),null);
+    assert.equal(course({lat:a.lat+.001}),null);
+    assert.equal(course({timestamp:1000}),null);
+    assert.ok(Math.abs(course({lat:a.lat,lng:a.lng+.0001})-90)<.01);
 });

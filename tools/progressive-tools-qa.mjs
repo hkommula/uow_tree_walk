@@ -73,7 +73,7 @@ try{
             const singleLine=actions.every((action,index)=>{
                 const text=document.createRange();text.selectNodeContents(action.querySelector('span'));
                 const bounds=text.getBoundingClientRect();
-                return text.getClientRects().length===1&&bounds.left>=buttons[index].left-1&&bounds.right<=buttons[index].right+1;
+                return (text.getClientRects().length===1||isSheetLayout()&&bounds.height<=buttons[index].height)&&bounds.left>=buttons[index].left-1&&bounds.right<=buttons[index].right+1;
             });
             const evenlySpaced=[...panel.querySelectorAll('.quick-map-controls .segmented-control,.quick-map-controls .dimension-control')].every(group=>{
                 const items=[...group.querySelectorAll('label,button')].map(item=>item.getBoundingClientRect());
@@ -81,10 +81,10 @@ try{
             });
             return {overflow:panel.scrollWidth>panel.clientWidth||document.documentElement.scrollWidth>document.documentElement.clientWidth,
                 bounds:r.left>=0&&r.right<=visualViewport.width+1&&r.top>=0&&r.bottom<=visualViewport.height+1,
-                primaryFull:buttons[0].left<=buttons[1].left+1&&buttons[0].right>=buttons[2].right-1&&buttons[0].bottom<=buttons[1].top,
+                actionLayout:isSheetLayout()?buttons.every(b=>Math.abs(b.top-buttons[0].top)<1&&Math.abs(b.width-buttons[0].width)<1):buttons[0].left<=buttons[1].left+1&&buttons[0].right>=buttons[2].right-1&&buttons[0].bottom<=buttons[1].top,
                 touch:buttons.every(button=>button.width>=44&&button.height>=44),singleLine,evenlySpaced,equalActions:Math.abs(buttons[1].width-buttons[2].width)<1};
         })()`);
-        assert.ok(!layout.overflow&&layout.bounds&&layout.primaryFull&&layout.touch&&layout.singleLine&&layout.evenlySpaced&&layout.equalActions,`${width}@${font}: ${JSON.stringify(layout)}`);
+        assert.ok(!layout.overflow&&layout.bounds&&layout.actionLayout&&layout.touch&&layout.singleLine&&layout.evenlySpaced&&layout.equalActions,`${width}@${font}: ${JSON.stringify(layout)}`);
         const columns=await c.evaluate(`(()=>{
             const summary=document.getElementById('tools-walk-summary');
             const progress=summary.querySelector('.tools-progress').getBoundingClientRect();
@@ -125,7 +125,7 @@ try{
         })()`),'campus paths match the settings text, retain the sage checkbox, and attribution has one divider');
         const compactFields=await c.evaluate(`(()=>{
             const measure=document.createElement('canvas').getContext('2d');
-            return ['walk-stop-time','clear-photo-cache','custom-welcome'].map(id=>{
+            return ['clear-photo-cache','custom-welcome'].map(id=>{
                 const control=document.getElementById(id), wrapper=control.parentElement;
                 const style=getComputedStyle(control), bounds=control.getBoundingClientRect();
                 const surface=getComputedStyle(wrapper,'::before'), arrow=getComputedStyle(wrapper,'::after');
@@ -154,8 +154,7 @@ try{
     assert.equal(await c.evaluate('map.getLayoutProperty("uow-buildings-3d","visibility")'),'visible');
     await c.evaluate('document.getElementById("mode-2d").click()');assert.equal(await c.evaluate('mapView.settings.buildings'),false);
     await c.evaluate('document.querySelector("#tools-walk-summary [data-summary-action]").click()');
-    assert.ok(await c.evaluate('document.getElementById("walk-location").open'));
-    await c.evaluate('document.getElementById("start-without-location").click()');
+    assert.ok(await c.evaluate('!document.getElementById("walk-location").open'));
     assert.equal(await c.evaluate('walk.status'),'active');
     await c.evaluate('document.getElementById("map-tools-toggle").click()');await settle();
     assert.equal(await c.evaluate('document.querySelector("#tools-walk-summary [data-summary-action]").textContent.trim()'),'Pause');

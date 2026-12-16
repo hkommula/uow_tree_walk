@@ -51,7 +51,7 @@
             if(!this.tracking)return;
             const coords=position?.coords;
             if(!coords)return;
-            const location={lat:coords.latitude,lng:coords.longitude,accuracy:coords.accuracy,heading:this.getHeading(),timestamp:position.timestamp};
+            const location={lat:coords.latitude,lng:coords.longitude,accuracy:coords.accuracy,speed:coords.speed,heading:this.getHeading(),timestamp:position.timestamp};
             if(!Navigation.validFix(location,this._lastFix))return;
             if(this.userLocation&&location.timestamp-this.userLocation.timestamp<(this.options.minFixInterval||0)&&
                 Navigation.reliable(location)===Navigation.reliable(this.userLocation))return;

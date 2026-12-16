@@ -18,7 +18,7 @@ try{
     await c.call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
     for(const [width,height] of [[390,844],[1440,960]]){
         await c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<900});
-        const clear=await c.call('Page.addScriptToEvaluateOnNewDocument',{source:'localStorage.clear();'});
+        const clear=await c.call('Page.addScriptToEvaluateOnNewDocument',{source:'localStorage.clear();localStorage.setItem("uowTreeWalkMapSettingsV1",JSON.stringify({basemap:"dark"}));'});
         await c.call('Page.navigate',{url:'http://127.0.0.1:8765/'});
         await c.waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready&&map.getStyle()?.sources?.openmaptiles',30000);
         await c.call('Page.removeScriptToEvaluateOnNewDocument',{identifier:clear.identifier});await settle();

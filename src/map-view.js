@@ -42,24 +42,12 @@
         return spaces.sort((a,b)=>(b.right-b.left)*(b.bottom-b.top)-(a.right-a.left)*(a.bottom-a.top))[0]||null;
     }
     const placeFocusLabel=Layout.placeAdjacentLabel;
-    function destination(location,metres,bearing){
-        const r=Math.PI/180,d=metres/6371000,lat=location.lat*r,lng=location.lng*r,b=bearing*r;
-        const y=Math.asin(Math.sin(lat)*Math.cos(d)+Math.cos(lat)*Math.sin(d)*Math.cos(b));
-        const x=lng+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(lat),Math.cos(d)-Math.sin(lat)*Math.sin(y));
-        return [x/r,y/r];
-    }
+    const GPS_RADIUS=10; // Screen pixels including the white outline.
     function gpsFeatures(location,heading){
         if(!location)return empty();
-        const coords=[location.lng,location.lat],features=[point(coords,{kind:'position'})];
-        if(Number.isFinite(location.accuracy)&&location.accuracy>0){
-            const ring=Array.from({length:33},(_,i)=>destination(location,location.accuracy,i*360/32));
-            ring[ring.length-1]=[...ring[0]];
-            features.push({type:'Feature',geometry:{type:'Polygon',coordinates:[ring]},properties:{kind:'accuracy'}});
-        }
-        if(Number.isFinite(heading)){
-            const arc=Array.from({length:9},(_,i)=>destination(location,28,heading-24+i*6));
-            features.push({type:'Feature',geometry:{type:'Polygon',coordinates:[[coords,...arc,coords]]},properties:{kind:'heading'}});
-        }
+        const coords=[location.lng,location.lat];
+        const features=[point(coords,{kind:'position',accuracy:location.accuracy})];
+        if(Number.isFinite(heading))features.push(point(coords,{kind:'heading',bearing:heading}));
         return collection(features);
     }
     function aerialStyle(){
@@ -75,7 +63,7 @@
         static unobstructedViewport=unobstructedViewport;
         constructor(options={}){
             this.options=options;this.map=null;this.ready=false;this.contextLost=false;
-            this.data=new Map();this.signatures=new Map();this.treeStates=new Map();this.settings={basemap:'dark',threeD:false,buildings:true,route:true};
+            this.data=new Map();this.signatures=new Map();this.treeStates=new Map();this.settings={basemap:'aerial',threeD:false,buildings:true,route:true};
             this.localStyle=false;this.lastBasemap='dark';this.epoch=0;this.styleAbort=null;this.styleCache=new Map();this.endpointLabels=false;
             this.trees=[];this.stopOrder=new Map();this.browsing=false;this.allTreesVisible=false;
             this.sceneGeneration=0;this.clipSequence=0;
@@ -88,6 +76,7 @@
                 this.settings.buildings=saved?.buildings!==false;this.settings.route=saved?.route!==false;
             }catch{}
             this.basemap=this.settings.basemap;
+            this.savedSettings=JSON.stringify(this.settings);
             try{
                 if(typeof maplibregl==='undefined')throw Error('The map library could not load.');
                 maplibregl.setWorkerCount(Math.min(2,navigator.hardwareConcurrency||2));
@@ -135,7 +124,6 @@
                     if(this.hoverFrame)return;
                     this.hoverFrame=requestAnimationFrame(()=>{this.hoverFrame=null;if(this.ready&&!this.contextLost)this.map.getCanvas().style.cursor=this.hitFeatures(e.point).length?'pointer':'';});
                 });
-                this.map.on('rotateend',()=>{if(!this.settings.threeD&&this.map.getBearing()!==0)this.map.jumpTo({bearing:0,pitch:0});});
                 this.map.on('webglcontextlost',e=>{
                     e.originalEvent?.preventDefault();this.contextLost=true;this.ready=false;
                     this.map.stop();this.showFallback('The map paused because graphics became unavailable. Your trees and saved walk are still available.');
@@ -206,7 +194,10 @@
             const canvas=this.map.getContainer(),padding=this.viewportPadding||this.map.getPadding(),availableWidth=Math.max(1,canvas.clientWidth-padding.left-padding.right),availableHeight=Math.max(1,canvas.clientHeight-padding.top-padding.bottom),zoom=this.map.getZoom();
             const radius=Layout.markerRadius(zoom,availableWidth),scene=this.projectedAnnotations();
             const ranked=scene.markers.filter(p=>this.allTreesVisible||this.stopOrder.has(p.id)||p.id===this.selectedId).map(p=>({...p,rank:p.id===this.selectedId?-2:p.id===this.currentId?-1:(this.stopOrder.get(p.id)||100)+(this.treeStates.get(p.id)?.visited?100:this.treeStates.get(p.id)?.skipped?200:0)}));
-            const visible=this.allTreesVisible?[...ranked].sort((a,b)=>a.rank-b.rank):Layout.declutterMarkers(ranked,radius,{left:0,top:0,right:canvas.clientWidth,bottom:canvas.clientHeight});
+            // In the planner, retain normal stop spacing even with all trees
+            // in view. Crowded trees keep their exact-position dots below.
+            const planningOverview=this.allTreesVisible&&this.stopOrder.size>0;
+            const visible=this.allTreesVisible&&!planningOverview?[...ranked].sort((a,b)=>a.rank-b.rank):Layout.declutterMarkers(ranked,radius,{left:0,top:0,right:canvas.clientWidth,bottom:canvas.clientHeight});
             this.displayMarkerIds=new Set(visible.map(p=>p.id));this.markerRadius=radius;
             const signature=JSON.stringify([...this.displayMarkerIds].sort((a,b)=>a-b));
             if(signature!==this.markerFilterSignature){
@@ -226,7 +217,12 @@
             }
             this.updateFocusLabel(true);
             const viewport={left:8,top:8,right:canvas.clientWidth-8,bottom:canvas.clientHeight-8},uiObstacles=this.options.getLabelObstacles?.()||[],obstacles=[...uiObstacles,...visible.map(p=>Layout.markerBox(p,radius+4)),...explore.map(p=>Layout.markerBox(p,exploreRadius+4)),...this.clusterFeatures.map(f=>Layout.markerBox(this.map.project(f.coordinates),f.radius+4))];
-            if(this.focusLabel&&!this.focusLabel.hidden){const r=this.focusLabel.getBoundingClientRect(),origin=canvas.getBoundingClientRect();obstacles.push({left:r.left-origin.left,right:r.right-origin.left,top:r.top-origin.top,bottom:r.bottom-origin.top});}
+            if(this.focusLabel&&!this.focusLabel.hidden){
+                // Reserve the same clearance used when checking placed callouts
+                // below, so a later focus pass cannot hide its own reserved name.
+                const r=this.focusLabel.getBoundingClientRect(),origin=canvas.getBoundingClientRect();
+                obstacles.push({left:r.left-origin.left-5,right:r.right-origin.left+5,top:r.top-origin.top-5,bottom:r.bottom-origin.top+5});
+            }
             const budget=Math.min(12,Math.max(2,Math.floor(Math.sqrt(availableWidth*availableHeight)/120)+Math.max(0,Math.floor((zoom-17.5)*3)))),features=[],links=[],seen=new Set(this.focusLabel&&!this.focusLabel.hidden&&this.labelTree?[this.labelTree.name]:[]);
             // A collision must not make a close stop permanently unreachable at
             // maxZoom. Only its numbered label moves; uow-trees/route stay exact.
@@ -241,7 +237,9 @@
                 return point([position.lng,position.lat],{id:p.id,name:p.tree.name,stopNumber:this.stopOrder.get(p.id),priority:false,labelRank:p.rank},p.id);
             });
             this.setData('uow-stop-labels',collection(labelData));
-            const anchors=this.stopCallouts.filter(p=>visible.every(v=>Math.hypot(v.x-p.anchor.x,v.y-p.anchor.y)>radius+4)).map(p=>p.id),anchorSignature=JSON.stringify(anchors);
+            const anchors=planningOverview?ranked.filter(p=>!this.displayMarkerIds.has(p.id)).map(p=>p.id):
+                this.stopCallouts.filter(p=>visible.every(v=>Math.hypot(v.x-p.anchor.x,v.y-p.anchor.y)>radius+4)).map(p=>p.id);
+            const anchorSignature=JSON.stringify(anchors);
             if(this.anchorSignature!==anchorSignature){this.anchorSignature=anchorSignature;if(this.map.getLayer('uow-stop-anchors'))this.map.setFilter('uow-stop-anchors',['in',['get','id'],['literal',anchors]]);}
             const nearby=(this.data.get('uow-nearby')?.data.features||[]).map(f=>{const p=this.map.project(f.geometry.coordinates);return {...p,name:f.properties.label,id:`near-${f.properties.label}`,kind:'nearby',rank:-1};});
             const endpoints=this.endpointLabels?(this.data.get('uow-endpoints')?.data.features||[]).filter(f=>this.displayMarkerIds.has(f.properties.id)).map(f=>({...this.map.project(f.geometry.coordinates),name:f.properties.label,id:`endpoint-${f.properties.id}`,kind:'endpoint',rank:-2})):[];
@@ -289,7 +287,16 @@
             const scene=this.projectedAnnotations();
             obstacles.push(...scene.markers.filter(p=>p.id!==tree.id&&(this.displayMarkerIds?.has(p.id)||this.displayExploreIds?.has(p.id))).map(p=>Layout.markerBox(p,radius+3)),...(this.clusterFeatures||[]).map(f=>Layout.markerBox(this.map.project(f.coordinates),f.radius+4)));
             if(!ignoreCallouts)obstacles.push(...(this.data.get('uow-stop-labels')?.data.features||[]).map(f=>Layout.markerBox(this.map.project(f.geometry.coordinates),radius+4)));
-            const position=placeFocusLabel(anchor,size,viewport,obstacles,offset,visualHeight,scene.segments,minWidth);
+            let position=placeFocusLabel(anchor,size,viewport,obstacles,offset,visualHeight,scene.segments,minWidth);
+            // A narrower side can wrap the name. Recheck its actual height
+            // against neighbours and viewport edges before committing the pill.
+            while(position&&position.width<label.getBoundingClientRect().width-.01){
+                label.style.maxWidth=`${position.width}px`;
+                const wrapped=label.getBoundingClientRect();
+                const next=placeFocusLabel(anchor,wrapped,viewport,obstacles,offset,name.getBoundingClientRect().height,scene.segments,minWidth);
+                if(!next||next.width>=position.width-.01){position=next;break;}
+                position=next;
+            }
             label.hidden=!position;
             if(position){
                 label.style.maxWidth=`${position.width}px`;
@@ -311,7 +318,12 @@
             window.dispatchEvent(new CustomEvent('treewalk:mapavailability',{detail:{available:false}}));
         }
         hideFallback(){this.unavailable=false;const fallback=document.getElementById('map-fallback');if(fallback)fallback.hidden=true;document.body.classList.remove('map-unavailable');window.dispatchEvent(new CustomEvent('treewalk:mapavailability',{detail:{available:true}}));}
-        saveSettings(){try{localStorage.setItem(MAP_SETTINGS_KEY,JSON.stringify(this.settings));}catch{}}
+        saveSettings(){
+            // Restoring layers during a style load must not rewrite cleared settings.
+            const value=JSON.stringify(this.settings);
+            if(this.savedSettings===value||this.resetting)return;
+            try{localStorage.setItem(MAP_SETTINGS_KEY,value);this.savedSettings=value;}catch{}
+        }
         emitSettings(){window.dispatchEvent(new CustomEvent('treewalk:mapsettings',{detail:{...this.settings}}));}
         setBoundary(data){
             this.boundary=Scene.normaliseBoundary(data);this.sceneGeneration++;
@@ -442,6 +454,7 @@
             const flight=!reduced&&options.flight!==false&&far;
             this.viewportPadding={...padding};
             const camera={center:[latlng[1],latlng[0]],zoom:zoom??this.getZoom(),padding,duration:reduced?0:(options.duration??(flight?.7:.45))*1000,easing:cameraEasing};
+            if(Number.isFinite(options.bearing))camera.bearing=options.bearing;
             if(flight)this.map.flyTo({...camera,curve:1.25,maxDuration:900});else this.map.easeTo(camera);
         }
         fitBounds(bounds,padding,options={}){
@@ -621,10 +634,23 @@
             add({id:'uow-tree-names',type:'symbol',source:'uow-name-labels',filter:['==',['get','kind'],'tree'],layout:{'text-field':['get','name'],'text-font':['Montserrat Medium'],'text-size':TREE_NAME_SIZE,'text-anchor':'center','text-pitch-alignment':'viewport','text-rotation-alignment':'viewport','text-padding':4,'text-max-width':100,'symbol-sort-key':['get','labelRank'],'text-allow-overlap':false},paint:{'text-color':text,'text-halo-color':halo,'text-halo-width':1.3}});
             add({id:'uow-cluster-counts',type:'symbol',source:'uow-explore',filter:['has','point_count'],layout:{'text-field':['concat','+',['to-string',['get','point_count_abbreviated']]],'text-font':['Montserrat Medium'],'text-size':10.5,'text-allow-overlap':true},paint:{'text-color':'#fff'}});
             add({id:'uow-nearby-labels',type:'symbol',source:'uow-name-labels',filter:['==',['get','kind'],'nearby'],layout:{'text-field':['get','name'],'text-font':['Montserrat Medium'],'text-size':TREE_NAME_SIZE,'text-anchor':'center','text-pitch-alignment':'viewport','text-rotation-alignment':'viewport','text-max-width':100,'text-padding':4,'text-allow-overlap':false},paint:{'text-color':text,'text-halo-color':halo,'text-halo-width':1.6}});
-            add({id:'uow-gps-accuracy',type:'fill',source:'uow-gps',filter:['==','kind','accuracy'],paint:{'fill-color':'#238bff','fill-opacity':.1}});
-            add({id:'uow-gps-accuracy-line',type:'line',source:'uow-gps',filter:['==','kind','accuracy'],paint:{'line-color':'#238bff','line-width':1,'line-opacity':.45}});
-            add({id:'uow-gps-heading',type:'fill',source:'uow-gps',filter:['==','kind','heading'],paint:{'fill-color':'#48a2ff','fill-opacity':.35}});
-            add({id:'uow-gps-point',type:'circle',source:'uow-gps',filter:['==','kind','position'],paint:{'circle-radius':7,'circle-color':'#0033FF','circle-stroke-width':3,'circle-stroke-color':'#fff','circle-pitch-alignment':'viewport','circle-pitch-scale':'viewport'}});
+            const gpsCircle={'circle-pitch-alignment':'viewport','circle-pitch-scale':'viewport'};
+            const position=['==','kind','position'];
+            add({id:'uow-gps-radar',type:'circle',source:'uow-gps',filter:position,paint:{...gpsCircle,
+                'circle-radius':GPS_RADIUS*2-1,'circle-color':'#238bff','circle-opacity':.15,
+                'circle-stroke-width':1,'circle-stroke-color':'#238bff','circle-stroke-opacity':.45}});
+            if(!this.map.hasImage('uow-course')){
+                const canvas=document.createElement('canvas');
+                canvas.width=canvas.height=GPS_RADIUS*8;
+                const ctx=canvas.getContext('2d'),r=canvas.width/2;
+                ctx.fillStyle='#238bff';ctx.moveTo(r,r);ctx.arc(r,r,r,-.63*Math.PI,-.37*Math.PI);ctx.fill();
+                this.map.addImage('uow-course',ctx.getImageData(0,0,canvas.width,canvas.height),{pixelRatio:2});
+            }
+            add({id:'uow-gps-heading',type:'symbol',source:'uow-gps',filter:['==','kind','heading'],layout:{
+                'icon-image':'uow-course','icon-rotate':['get','bearing'],'icon-rotation-alignment':'map',
+                'icon-pitch-alignment':'viewport','icon-allow-overlap':true,'icon-ignore-placement':true}});
+            add({id:'uow-gps-point',type:'circle',source:'uow-gps',filter:position,paint:{...gpsCircle,
+                'circle-radius':GPS_RADIUS-3,'circle-color':'#0033FF','circle-stroke-width':3,'circle-stroke-color':'#fff'}});
             add({id:'uow-building-labels',type:'symbol',source:'uow-building-names',minzoom:18,layout:{'text-field':['get','name'],'text-font':['Montserrat Medium'],'text-size':10.0625,'text-max-width':12,'text-padding':14,'text-allow-overlap':false},paint:{'text-color':light?'#596978':'#a5b1bf','text-halo-color':halo,'text-halo-width':1,'text-opacity':['interpolate',['linear'],['zoom'],18,0,18.5,.65,19,.85]}});
             this.map.moveLayer('uow-building-labels','uow-stop-numbers');
             this.applyTreeStates();this.setPathsVisible(this.pathsVisible);this.setRepeatVisible(this.repeatVisible);this.showEndpointLabels(this.endpointLabels);

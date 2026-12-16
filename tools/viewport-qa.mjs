@@ -11,7 +11,10 @@ const assertCentre=async label=>{
     for(const key of Object.keys(state.wanted))assert.ok(Math.abs(state.padding[key]-state.wanted[key])<1,`${label}: ${key}: ${JSON.stringify(state)}`);
     const obstruction=await c.evaluate(`(()=>{
         const canvas=map.getCanvas(),rect=canvas.getBoundingClientRect(),p=map.project(map.getCenter());
-        const element=document.elementFromPoint(rect.left+p.x,rect.top+p.y);
+        // Fitting every tree can place a geographic name over the centre.
+        // The native canvas must be directly under it, free of controls or panels.
+        const element=document.elementsFromPoint(rect.left+p.x,rect.top+p.y)
+            .find(el=>!mobileHomeOverview()||!el.closest('.tree-focus-label'));
         return element===canvas?null:element?.outerHTML.slice(0,180)||'outside viewport';
     })()`);
     assert.equal(obstruction,null,`${label}: centre must be unobstructed canvas`);
@@ -32,7 +35,7 @@ const split=()=>c.evaluate(`(()=>{
         safe:parseFloat(getComputedStyle(uiPanel).paddingBottom)};
 })()`);
 try{
-    const init=await c.call('Page.addScriptToEvaluateOnNewDocument',{source:'localStorage.clear()'});
+    const init=await c.call('Page.addScriptToEvaluateOnNewDocument',{source:'localStorage.clear();localStorage.setItem("uowTreeWalkMapSettingsV1",JSON.stringify({basemap:"dark"}))'});
     await c.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await c.call('Page.navigate',{url:'http://127.0.0.1:8765/?viewport'});
     await c.waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready&&map.getSource("openmaptiles")',30000);
@@ -44,6 +47,8 @@ try{
     await c.call('Emulation.setSafeAreaInsetsOverride',{insets:{top:44,bottom:34,left:0,right:0}});
     await c.call('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
     await c.evaluate('showBrowser();activateTree(treeData[0].id);findTreeOnMap(activeTreeId,false)');await settle();
+    // Locate waits for sheet motion. Capture the baseline after its camera move.
+    await c.waitFor('!map.isMoving()&&getDistance(map.getCenter().lat,map.getCenter().lng,activeTree.lat,activeTree.lng)<1');
     const initialSplit=await split();
     assert.ok(Math.abs(initialSplit.sheet-initialSplit.viewport*.55)<1&&Math.abs(initialSplit.map-initialSplit.viewport*.45)<=1.1);
     assert.ok(initialSplit.safe>=34&&Math.abs(initialSplit.bottom)<1&&Math.abs(initialSplit.seam)<1);

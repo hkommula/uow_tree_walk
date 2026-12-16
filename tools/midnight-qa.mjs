@@ -14,7 +14,7 @@ const settle=()=>c.evaluate('new Promise(r=>setTimeout(r,350))');
 const capture=async name=>writeFile(`.qa/midnight-${name}.png`,Buffer.from((await c.call('Page.captureScreenshot',{format:'png'})).data,'base64'));
 const viewports=[[320,640],[375,812],[390,844],[430,932],[640,360],[768,1024],[844,390],[1024,768],[1440,960]];
 try{
-    const clear=await c.call('Page.addScriptToEvaluateOnNewDocument',{source:'localStorage.clear();'});
+    const clear=await c.call('Page.addScriptToEvaluateOnNewDocument',{source:'localStorage.clear();localStorage.setItem("uowTreeWalkMapSettingsV1",JSON.stringify({basemap:"dark"}));'});
     await c.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await c.call('Page.navigate',{url:'http://127.0.0.1:8765/'});
     await c.waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready&&map.getLayer("uow-buildings-fill")',30000);

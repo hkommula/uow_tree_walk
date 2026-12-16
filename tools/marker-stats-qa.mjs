@@ -28,14 +28,14 @@ try{
             return {hidden:label.hidden,bounds:r.left>=0&&r.top>=0&&r.right<=visualViewport.width+1&&r.bottom<=visualViewport.height+1,
                 overflow:label.scrollWidth>label.clientWidth,text:label.textContent,name:activeTree.name,nameOnly:label.children.length===1&&name.className==='focus-label-name',
                 centred:Math.abs(canvas.top+point.y-n.top-n.height/2)<1,gap,touch:r.height>=44&&r.width>=44,height:n.height,
-                blur:style.backdropFilter,ellipsis:style.textOverflow,nowrap:style.whiteSpace};
+                blur:style.backdropFilter,complete:name.scrollWidth<=name.clientWidth&&name.scrollHeight<=name.clientHeight&&style.textOverflow!=="ellipsis"};
         })()`);
         if(ui.hidden){assert.ok(height<400&&width>height,`${width}x${height}: only hide when the short landscape map has no clear placement: ${JSON.stringify(ui)}`);console.log(`${width}x${height}: no clear placement remains.`);continue;}
         assert.ok(ui.bounds&&!ui.overflow&&ui.centred&&ui.nameOnly&&ui.touch,`${width}: ${JSON.stringify(ui)}`);
-        assert.equal(ui.text,ui.name);assert.ok(ui.height<24,'compact pill retains a full touch target');
+        assert.equal(ui.text,ui.name);assert.ok(ui.height<=44,'the name fits on one or two compact lines');
         assert.ok(Math.abs(ui.gap-5)<.25,'gap is measured from the outside of the outline');
         assert.deepEqual(await lockedStyle(),expectedStyle);
-        assert.equal(ui.blur,'none');assert.equal(ui.ellipsis,'ellipsis');assert.equal(ui.nowrap,'nowrap');
+        assert.equal(ui.blur,'none');assert.ok(ui.complete,'the whole tree name fits inside its pill');
         assert.equal(await c.evaluate('JSON.stringify({route:currentRoute.map(t=>t.key),target:walk.target,visited:[...visitedStops]})'),snapshot);
         if([390,1440].includes(width))await capture(width===390?'mobile':'desktop');
         console.log(`${width}x${height}: name-only label, compact touch target and responsive bounds passed.`);
@@ -70,8 +70,19 @@ try{
         assert.equal(await c.evaluate('document.documentElement.scrollWidth>document.documentElement.clientWidth'),false);
         assert.equal(await c.evaluate('mapView.focusLabel.querySelector(".focus-label-name").textContent'),await c.evaluate('activeTree.name'));
         assert.equal((await lockedStyle())[3],'22px');
-        const longName=await c.evaluate(`(()=>{const label=mapView.focusLabel,name=label.firstElementChild,original=name.textContent;name.textContent=original.repeat(12);label.hidden=false;const r=name.getBoundingClientRect(),card=label.getBoundingClientRect(),result={truncated:name.scrollWidth>name.clientWidth,contained:r.left>=card.left&&r.right<=card.right,height:r.height,lineHeight:parseFloat(getComputedStyle(name).lineHeight)};name.textContent=original;return result})()`);
-        assert.ok(longName.truncated&&longName.contained&&longName.height<=longName.lineHeight+9,'long names truncate on one line within the pill');
+        const longName=await c.evaluate(`(()=>{
+            const label=mapView.focusLabel,name=label.firstElementChild,original=name.textContent;
+            const hidden=label.hidden,maxWidth=label.style.maxWidth;
+            name.textContent=treeData.reduce((a,b)=>a.name.length>b.name.length?a:b).name;
+            label.hidden=false;label.style.maxWidth="160px";
+            const r=name.getBoundingClientRect(),card=label.getBoundingClientRect();
+            const result={complete:name.scrollWidth<=name.clientWidth&&name.scrollHeight<=name.clientHeight,
+                contained:r.left>=card.left&&r.right<=card.right&&r.top>=card.top&&r.bottom<=card.bottom,
+                wrapped:r.height>parseFloat(getComputedStyle(name).lineHeight)*2};
+            name.textContent=original;label.style.maxWidth=maxWidth;label.hidden=hidden;
+            return result;
+        })()`);
+        assert.ok(longName.complete&&longName.contained&&longName.wrapped,'long names wrap in full within the pill');
         await c.evaluate('document.documentElement.style.fontSize=""');
     }
     await c.call('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});

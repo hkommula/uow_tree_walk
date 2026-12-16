@@ -4,7 +4,7 @@ const WALK_KEY='uowTreeWalkSessionV1', WALK_PREFS_KEY='uowTreeWalkWalkingPrefere
 const WALK_PREFS_VERSION=2;
 const ARRIVAL_DISTANCE=30;
 const walk={returning:false,returnOrigin:null,mode:'quick',status:'preview',skipped:new Set(),target:null,startId:null,positionId:null,resumeGPS:false,elapsed:0,distance:0,estimatedDistance:0,tick:null};
-const navigation={follow:false,lastTrack:null,lastFollow:null,lastRender:0,lastReroute:0,offRouteSince:0,arrivalReadings:[],arrivalId:null};
+const navigation={directId:null,follow:false,course:null,lastTrack:null,lastFollow:null,lastRender:0,lastReroute:0,offRouteSince:0,arrivalReadings:[],arrivalId:null};
 Object.assign(walk,{journal:[],detour:null,returnTarget:null,finishReason:null,returnToStart:false,gpsPlanPending:false,passport:WalkSession.newPassport()});
 let listFilter='all',listSort='name',searchText='',walkingReady=false,statusTimer=null,previewTimer=null,layoutTimer=null,walkSaveAvailable=true;
 let nearbyRadius=250,suspendedAt=null,suspendedSensors=false;
@@ -71,7 +71,7 @@ async function clearCachedTreeWalkData(){
 async function clearTreeWalkCache(){
     if(resettingTreeWalk||!window.confirm('Clear Tree Walk cache? This resets walk progress, visited trees, passport stamps, favourites, settings and cached photos on this device.'))return;
     const button=$('clear-photo-cache');
-    resettingTreeWalk=button.disabled=true;
+    mapView.resetting=resettingTreeWalk=button.disabled=true;
     try{
         const settings=Object.keys(localStorage).filter(key=>key.startsWith('uowTreeWalk')&&key!==WALK_KEY);
         await clearCachedTreeWalkData();
@@ -80,13 +80,13 @@ async function clearTreeWalkCache(){
         localStorage.removeItem(WALK_KEY);
         location.replace(new URL('./',location.href));
     }catch{
-        resettingTreeWalk=button.disabled=false;
+        mapView.resetting=resettingTreeWalk=button.disabled=false;
         showStatus('Tree Walk could not reset its cache and saved data.');
     }
 }
 window.addEventListener('storage',event=>{
     if(event.storageArea!==localStorage||event.key!==WALK_KEY||event.newValue!==null)return;
-    resettingTreeWalk=true;
+    mapView.resetting=resettingTreeWalk=true;
     location.replace(new URL('./',location.href));
 });
 function showDataError(){
@@ -105,6 +105,7 @@ function applyWalkView(){
     for(const [id,selected]of [['close-browser',walkView!=='browse'],['browser-trees-tab',walkView==='browse']]){
         if(selected)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current');
     }
+    mapView.setAllTreesVisible(walk.status==='exploring'||mobileHomeOverview());
     mapView.setBrowsing(walkView==='browse');
     $('walk-home').hidden=walkView!=='home';
     $('browse-controls').hidden=walkView!=='browse';
@@ -116,7 +117,34 @@ function applyWalkView(){
     if(navigationFocus&&['home','browse'].includes(walkView))navigationFocus.focus({preventScroll:true});
     scheduleLayout();
 }
+function isTreeNavigation(){
+    return walkView==='walking'&&walk.status==='active'&&!walk.returning&&walk.target!=null&&
+        (walk.mode==='single'||walk.detour===walk.target||navigation.directId===walk.target);
+}
+// Keep one set of live guidance nodes. Moving them preserves the same path,
+// ETA, compass and weak-GPS behaviour as the multi-stop walk.
+function syncTreeNavigation(direct){
+    const row=$('tree-navigation');
+    if(direct===!row.hidden)return;
+    row.hidden=!direct;
+    document.body.classList.toggle('tree-navigating',direct);
+    const arrow=$('nav-arrow').parentElement,distance=$('nav-distance'),status=$('nav-guidance');
+    if(direct){
+        row.append($('nav-name'),arrow,distance,status);
+        status.setAttribute('role','status');
+    }else{
+        $('walk-strip').prepend(arrow);
+        $('nav-tree').append($('nav-name'),distance);
+        $('arrival').before(status);
+        status.removeAttribute('role');
+        row.removeAttribute('data-arrived');
+    }
+    uiPanel.classList.toggle('sheet-hidden',!direct&&isSheetLayout()&&sheetState==='peek');
+}
 function syncCardHeader(){
+    const direct=isTreeNavigation();
+    syncTreeNavigation(direct);
+    if(direct)walkingDetailsOpen=true;
     const open=walkView==='detail'||(walkView==='walking'&&walkingDetailsOpen);
     document.body.classList.toggle('tree-card-open',open);
     document.body.classList.toggle('walking-overview',walkView==='walking'&&!open);
@@ -124,16 +152,17 @@ function syncCardHeader(){
     if(walkView==='walking')$('walk-strip').hidden=open;
     const destination=walkView==='walking'?'walking':detailReturnView;
     const backLabel=destination==='browse'?'Trees':destination==='summary'?'Summary':'Back to walk';
-    if(TreePassport.reading)setAction('detail-back','arrow-left','Passport','Back to Tree Passport');
+    if(direct)setAction('detail-back','x-lg','Exit',walk.detour?'Exit detour and return to walk':'Exit navigation');
+    else if(TreePassport.reading)setAction('detail-back','arrow-left','Passport','Back to Tree Passport');
     else setAction('detail-back','arrow-left',backLabel,destination==='browse'?'Back to trees':backLabel);
     const menu=$('walk-menu-toggle'),readingHeader=document.querySelector('.detail-nav');
     if(open){if(menu.parentElement!==readingHeader)readingHeader.append(menu);}
     else if(menu.parentElement!==$('walk-overflow-actions'))$('walk-overflow-actions').append(menu);
-    menu.hidden=walk.status!=='active';
+    menu.hidden=direct||walk.status!=='active';
     syncFinishWalkButton();
 }
 function syncFinishWalkButton(){
-    const finish=$('finish-walk');finish.hidden=!WalkSession.unfinished(walk.status);
+    const finish=$('finish-walk');finish.hidden=isTreeNavigation()||!WalkSession.unfinished(walk.status);
     if(finish.hidden)return;
     const header=$('walk-header-actions'),mapTools=$('map-tools-toggle');
     const destination=!$('walk-strip').hidden&&walkView==='walking'&&openUtility?.panel.id!=='map-tools'?header:mapTools.parentElement;
@@ -192,11 +221,21 @@ function openWalkingDetails(){
     $('detail-back').focus({preventScroll:true});
 }
 function returnFromTreeDetails(){
+    if(isTreeNavigation()){
+        if(walk.mode==='single'&&!walk.detour){confirmFinishWalk();return;}
+        navigation.directId=null;
+        if(walk.detour){endDetour();clearArrival();}
+        walkingDetailsOpen=false;
+        refreshWalk();
+        if(isSheetLayout())setSheetState('peek');
+        $('nav-tree').focus({preventScroll:true});
+        return;
+    }
     if(TreePassport.reading){TreePassport.back();return;}
     if(walkView==='walking'||(detailReturnView==='walking'&&WalkSession.unfinished(walk.status))){
         walkingDetailsOpen=false;walkView='walking';renderWalkingDetails();setWalkView('walking');
-        if(isSheetLayout())setSheetState('peek');
-        $('nav-tree').focus({preventScroll:true});
+        if(isSheetLayout())setSheetState(isTreeNavigation()?'half':'peek');
+        $(isTreeNavigation()?'detail-back':'nav-tree').focus({preventScroll:true});
     }else if(detailReturnView==='summary'){
         showWalkSummary();
     }else if(detailReturnView==='home'||detailReturnView==='walking'){
@@ -281,6 +320,13 @@ function toggleUtility(panelId,toggleId){
     closeUtility();
     if(wasOpen)return;
     if(panelId==='map-tools')renderWalkSummaries();
+    if(panelId==='walk-menu'){
+        // At large text sizes the guidance card can scroll under its sticky row.
+        // Keep keyboard activation anchored to the same visible trigger as taps.
+        const rect=toggle.getBoundingClientRect(),view=window.visualViewport;
+        if(rect.bottom>(view?.height??innerHeight)+(view?.offsetTop??0)||rect.top<(view?.offsetTop??0))
+            toggle.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+    }
     panel.hidden=false;panel.dataset.opener=toggleId;const previousControls=toggle.getAttribute('aria-controls');toggle.setAttribute('aria-controls',panelId);toggle.setAttribute('aria-expanded','true');openUtility={panel,toggle,previousControls};
     const inspector=panelId==='map-tools';document.body.classList.toggle('map-inspector-open',inspector);uiPanel.inert=inspector;syncFinishWalkButton();
     syncCustomSettingsUI();panel.scrollTop=0;
@@ -316,6 +362,7 @@ function chooseTarget(){
     const pending=pendingTrees();
     if(walk.detour)walk.target=walk.detour;
     else if(!pending.some(t=>t.id===walk.target))walk.target=pending[0]?.id||null;
+    if(navigation.directId!==walk.target||walk.status!=='active')navigation.directId=null;
     if(navigation.arrivalId!==walk.target){navigation.arrivalId=null;navigation.arrivalReadings=[];$('arrival').hidden=true;}
 }
 function walkingLeg(from,to){
@@ -488,6 +535,11 @@ async function initializeWalkExperience(){
             walkView='detail';activeTreeId=ui.selection;
             treeDetailTab=ui.tab;
             activateTree(ui.selection,{passive:true});
+        }else if(ui.view==='walking'&&walk.status==='paused'&&(walk.mode==='single'||walk.detour)){
+            // Reloads pause the timer. Resume from the planner without briefly
+            // showing multi-stop controls for a single destination.
+            setWalkView('home');
+            ui.sheet='half';
         }else if(ui.view==='walking'&&targetTree()){
             walkView='walking';walkingDetailsOpen=ui.reading;renderWalkingDetails();applyWalkView();updateNavigation();
         }else if(ui.view==='browse'){
@@ -536,6 +588,7 @@ function updateWalkChoices(){
     }
 }
 function exitSelectedWalk({nearby=false}={}){
+    resetTravel();
     WalkSession.archiveWalk(walk,currentRoute,visitedStops);
     settleTimer();
     Object.assign(walk,{status:'exploring',target:null,positionId:null,elapsed:0,distance:0,estimatedDistance:0,tick:null,resumeGPS:false});
@@ -546,13 +599,15 @@ function exitSelectedWalk({nearby=false}={}){
     if(!nearby)locationTracker?.stop();
     listFilter=nearby?'nearby':'all';listSort='name';searchText='';$('tree-search').value='';syncFilterButtons();
     refreshWalk();showBrowser();
-    requestAnimationFrame(()=>fitHomeView({animate:motionOK(),maxZoom:18}));
+    requestAnimationFrame(()=>{
+        if(walk.status==='exploring'&&walkView==='browse'&&!activeTreeId)fitHomeView({animate:motionOK(),maxZoom:18});
+    });
 }
 function selectWalkMode(mode,notify=true,selection=null){
     if(!walkingReady)return;
     if(mode==='nearby'){exitSelectedWalk({nearby:true});return;}
     WalkSession.archiveWalk(walk,currentRoute,visitedStops);
-    if(walk.status==='active')settleTimer();
+    if(walk.status==='active'){settleTimer();resetTravel();}
     if(mode==='single'&&!selection){selection=currentRoute.slice(0,1);if(!selection.length)mode='quick';}
     visitedStops.clear();Object.assign(walk,{detour:null,returnTarget:null,journal:[],finishReason:null,gpsPlanPending:false,resumeGPS:false,returning:false,returnOrigin:null});
     walk.mode=Object.hasOwn(TreeWalkCore.MODES,mode)||mode==='single'?mode:'full';walk.status='preview';walk.skipped.clear();walk.target=null;walk.positionId=walk.startId;walk.elapsed=0;walk.distance=0;walk.estimatedDistance=0;navigation.lastTrack=null;navigation.follow=false;
@@ -566,7 +621,7 @@ function selectWalkMode(mode,notify=true,selection=null){
     }
 }
 function refreshWalk(){
-    chooseTarget();mapView.setAllTreesVisible(walk.status==='exploring');mapView.setStopOrder(currentRoute);treeData.forEach(tree=>updateMarkerStyle(tree.id));renderSidebar();
+    chooseTarget();mapView.setAllTreesVisible(walk.status==='exploring'||mobileHomeOverview());mapView.setStopOrder(currentRoute);treeData.forEach(tree=>updateMarkerStyle(tree.id));renderSidebar();
     if(walkView==='walking')renderWalkingDetails();
     generateSmartRoutes({force:true});updateNavigation();updatePlanner();saveWalk();
 }
@@ -642,20 +697,24 @@ function startWalking({focusOrigin=false}={}){
     if(walk.resumeGPS&&locationEnabled&&!locationTracker.isTracking()){locationTracker.start();}
     walkingDetailsOpen=false;
     chooseTarget();walkView='walking';renderWalkingDetails();applyWalkView();
-    if(isSheetLayout())setSheetState('peek');
+    const direct=isTreeNavigation();
+    if(isSheetLayout())setSheetState(direct?'half':'peek');
+    if(direct){
+        document.querySelector('.detail-scroll').scrollTop=0;
+        $('detail-back').focus({preventScroll:true});
+    }
     if(starting||focusOrigin)generateSmartRoutes({force:true});
-    if(focusOrigin||(starting&&walk.mode==='single'))focusTreeWalkOrigin(focusOrigin);
+    if(focusOrigin||(starting&&(navigation.follow||walk.mode==='single')))focusTreeWalkOrigin(focusOrigin);
     updatePlanner();updateNavigation();saveWalk();
 }
 let pendingSingleTree=null;
 function requestWalkStart(singleTree=null){
     closeUtility();
     if(locationTracker.isTracking())locationTracker.start();
-    if((singleTree||walk.status==='preview')&&!locationTracker.isTracking()&&!userLoc){
-        if(singleTree||pendingTrees().length){
-            pendingSingleTree=singleTree;
-            $('walk-location').showModal();
-        }
+    // Guided walks already show their GPS or campus origin in the planner.
+    if(singleTree&&!locationTracker.isTracking()&&!userLoc){
+        pendingSingleTree=singleTree;
+        $('walk-location').showModal();
         return;
     }
     if(singleTree)selectWalkMode('single',false,[singleTree]);
@@ -672,9 +731,9 @@ function startWithLocation(enabled){
     }
     startWalking();
 }
-function pauseWalking(saveLater=false){
+function pauseWalking(){
     if(walk.status==='exploring'){saveWalk();showBrowser();return;}
-    settleTimer();walk.status=saveLater?'saved':'paused';navigation.follow=false;navigation.lastTrack=null;
+    settleTimer();walk.status='paused';navigation.directId=null;resetTravel();navigation.follow=false;navigation.lastTrack=null;
     walk.resumeGPS=locationTracker?.isTracking()||walk.resumeGPS;
     locationTracker?.suspend();resetGPSContext('off',true);closeUtility();setWalkView('home');updatePlanner();saveWalk();
     if(isSheetLayout())setSheetState('half');
@@ -683,7 +742,7 @@ function completeWalking(reason='exhausted'){
     if(!WalkSession.unfinished(walk.status))return;
     settleTimer();
     Object.assign(walk,{status:'complete',finishReason:reason,target:null,resumeGPS:false,gpsPlanPending:false});
-    navigation.follow=false;clearArrival();
+    navigation.follow=false;resetTravel();clearArrival();
     walk.returning=false;walk.detour=null;walk.returnTarget=null;
     locationTracker?.stop();
     if($('app-status').dataset.category==='general')showStatus('');
@@ -766,7 +825,7 @@ function walkToTree(id){
     if(!leg.network){showStatus('No connected pedestrian path to this tree. You can still locate it on the map.');return;}
     if(WalkSession.unfinished(walk.status)){
         if(walk.returning){showStatus('Finish the return journey before starting a detour.');return;}
-        if(id===walk.target){startWalking({focusOrigin:true});return;}
+        if(id===walk.target){navigation.directId=id;startWalking({focusOrigin:true});return;}
         if(visitedStops.has(id)){showStatus('This tree is already visited on this walk.');return;}
         if(!walk.detour)walk.returnTarget=walk.target;
         walk.skipped.delete(id);walk.detour=id;clearArrival();refreshWalk();startWalking({focusOrigin:true});
@@ -882,7 +941,6 @@ function showWalkSummary(){
     closeUtility();setWalkView('summary',true);$('walk-summary').focus();
     updateNavigation();saveWalk();
 }
-function resumeLater(){pauseWalking(true);}
 function continueExploring(){
     searchText=$('tree-search').value='';
     listFilter=discoveries.size===treeData.length?'all':'nearby';
@@ -919,7 +977,10 @@ function findTreeOnMap(id,collapse=true){
     if(!map||mapView.contextLost){showStatus('The map is unavailable. You can still read this tree and record a visit.');return;}
     navigation.follow=false;
     if(collapse&&isSheetLayout())setSheetState('peek');
-    requestAnimationFrame(()=>flyToVisible([tree.lat,tree.lng],19,{animate:motionOK(),duration:.4}));updateNavigation();
+    afterSheetResize(()=>{
+        if(activeTreeId===id)flyToVisible([tree.lat,tree.lng],19,{animate:motionOK(),duration:.4});
+    });
+    updateNavigation();
 }
 function updateNavigation(){
     const tree=targetTree();
@@ -929,10 +990,11 @@ function updateNavigation(){
     $('walk-strip').hidden=!visible;
     document.body.classList.toggle('walking-card',walking);
     const hasLocation=WalkNavigation.reliable(userLoc);
-    $('recenter-location').hidden=!hasLocation||!map;
+    $('recenter-location').hidden=!hasLocation||!map||walk.status==='active';
     $('resume-follow').hidden=!hasLocation||walk.status!=='active'||!map;
     $('resume-follow').setAttribute('aria-pressed',String(navigation.follow));
-    $('resume-follow').setAttribute('aria-label',navigation.follow?'Pause automatic following':'Follow my location');
+    $('resume-follow').title=navigation.follow?'Pause automatic following':'Follow my location';
+    $('resume-follow').setAttribute('aria-label',$('resume-follow').title);
     $('undo-walk').hidden=!walk.journal.length;
     if(walk.journal.length)setAction('undo-walk','arrow-counterclockwise',walk.journal.at(-1).action==='skip'?'Undo skip':'Undo visit');
     if(!walking){scheduleLayout();return;}
@@ -995,25 +1057,62 @@ function updateDirection(){
             description=leg.network?'Look for the tree near the mapped path.':'Use the map to check the location. Walking guidance is unavailable here.';
         }
     }
+    if(isTreeNavigation()){
+        const arrived=navigation.arrivalId===walk.target;
+        $('tree-navigation').toggleAttribute('data-arrived',arrived);
+        $('tree-navigation').toggleAttribute('data-bearing',!arrived&&bearing!==null);
+        if(arrived){
+            message='Arrived';
+            description='You are near '+tree.name+'. Mark visited when ready.';
+            icon='check2-circle';
+            bearing=null;
+        }else if(!userLoc&&!waitingForTreeGPS()&&!['stale','outside'].includes(document.body.dataset.gpsQuality)){
+            message='GPS off';
+            description='Estimates from '+originDescription()+'. Enable location for live guidance.';
+        }else if(bearing!==null){
+            message=walk.detour?'Walking via detour':'Walking';
+        }
+    }
     arrow.textContent=bearing===null?'◎':'↑';
     arrow.style.transform=bearing===null?'':`rotate(${bearing}deg)`;
     setContent('nav-guidance',actionHTML(icon,message));
     guidance.title=description;guidance.setAttribute('aria-label',message+'. '+description);
 }
+function resetTravel(){
+    navigation.lastFollow=null;
+    navigation.course=null;
+    if(!mapView.settings.threeD&&map?.getBearing())mapView.resetNorth();
+}
 function followLocation(first=false,force=false,{flight=first}={}){
     if(!WalkNavigation.reliable(userLoc)||(!navigation.follow&&!force))return;
-    if(navigation.lastFollow&&!first&&getDistance(navigation.lastFollow.lat,navigation.lastFollow.lng,userLoc.lat,userLoc.lng)<Math.max(6,userLoc.accuracy*.4))return;
-    navigation.lastFollow={...userLoc};
-    flyToVisible([userLoc.lat,userLoc.lng],first?19:mapView.getZoom(),{animate:motionOK(),duration:first?.65:.35,flight});
+    const previous=navigation.lastFollow;
+    if(!first&&previous){
+        const distance=getDistance(previous.lat,previous.lng,userLoc.lat,userLoc.lng);
+        const course=WalkNavigation.travelBearing(previous,userLoc,navigation.course);
+        if(course!==null)navigation.course=course;
+        else if(distance<Math.max(6,previous.accuracy,userLoc.accuracy)||userLoc.speed===0){
+            if(userLoc.timestamp-previous.timestamp>25000)navigation.lastFollow=userLoc;
+            return;
+        }
+    }
+    navigation.lastFollow=userLoc;
+    flyToVisible([userLoc.lat,userLoc.lng],first?19:mapView.getZoom(),{
+        animate:motionOK(),duration:.7,flight,bearing:walk.status==='active'&&navigation.follow?navigation.course:null
+    });
+}
+function afterSheetResize(action){
+    requestAnimationFrame(async()=>{
+        // Starting a camera move mid-transition lets a later canvas resize cancel it.
+        const sheetMotion=document.body.getAnimations().find(animation=>animation.transitionProperty==='--sheet-height');
+        if(sheetMotion)await sheetMotion.finished.catch(()=>{});
+        mapView.resize();
+        action();
+    });
 }
 function focusTreeWalkOrigin(force=false){
     const target=walk.target;
-    requestAnimationFrame(async()=>{
-        // Wait for both the sheet and the measured native canvas before centring.
-        const sheetMotion=document.body.getAnimations().find(animation=>animation.transitionProperty==='--sheet-height');
-        if(sheetMotion)await sheetMotion.finished.catch(()=>{});
+    afterSheetResize(()=>{
         if(walk.status==='active'&&walkView==='walking'&&walk.target===target){
-            mapView.resize();
             followLocation(true,force,{flight:false});
         }
     });
@@ -1067,8 +1166,9 @@ function checkArrival(location){
     }
     navigation.arrivalReadings=TreeWalkCore.nearArrival(navigation.arrivalReadings,{...location,distance},target,ARRIVAL_DISTANCE);
     if(navigation.arrivalReadings.length>=3&&navigation.arrivalReadings[2].timestamp-navigation.arrivalReadings[0].timestamp>=4000){
-        navigation.arrivalId=target.id;$('arrival-text').textContent=`You're near ${target.name}`;$('arrival').hidden=false;scheduleLayout();
-        if(customSettings.haptics)navigator.vibrate?.(30);
+        navigation.arrivalId=target.id;$('arrival-text').textContent=`You're near ${target.name}`;$('arrival').hidden=isTreeNavigation();
+        if(isTreeNavigation()&&isSheetLayout()&&sheetState==='peek')setSheetState('half');
+        scheduleLayout();
     }
 }
 function checkReroute(location){
@@ -1110,18 +1210,16 @@ function drawWalkingRoute(options={}){
             const [origin,a,b,destination]=leg.approaches;
             if(leg.offsets[0]>2)direct.push(makeLine([origin,a],phase));
             if(leg.offsets[1]>2)direct.push(makeLine([b,destination],phase));
-            if(customSettings.repeatPaths)addPathToRepeatCounts(leg.path,repeats.counts,repeats.coordsByKey);
+            addPathToRepeatCounts(leg.path,repeats.counts,repeats.coordsByKey);
         }
         from=tree;
     });
     const highlight=buildRepeatHighlights(repeats);
     mapView.setRoute({'route-network':fc(network),'route-direct':fc(direct),repeats:fc(highlight.features),'repeat-labels':fc(highlight.labels),endpoints:fc(routeEndpoints())});
-    mapView.setRepeatVisible(customSettings.repeatPaths);
     updateProgress();navigation.lastRender=Date.now();lastUserRouteRenderLoc=userLoc?{...userLoc}:null;
     updatePlanner();
 }
 function applyWalkingPreferences(){
-    $('walk-stop-time').value=walkingPreferences.stopMinutes;
     walkingPreferences.outdoor=mapView.basemap==='light';
     document.body.classList.toggle('outdoor',walkingPreferences.outdoor);
     document.body.dataset.mapTheme=mapView.basemap;
@@ -1141,6 +1239,21 @@ function applyWalkingPreferences(){
     $('map-north').disabled=!map||mapView.contextLost;
 }
 function saveWalkingPreferences(){try{localStorage.setItem(WALK_PREFS_KEY,JSON.stringify(walkingPreferences));}catch{}applyWalkingPreferences();}
+let homeSize='',homeFitTimer;
+function syncHomeMap(size){
+    if(!walkingReady||!map)return;
+    const overview=mobileHomeOverview();
+    mapView.setAllTreesVisible(walk.status==='exploring'||overview);
+    if(!overview){homeSize='';clearTimeout(homeFitTimer);return;}
+    if(homeSize===size||!$('map-tools').hidden)return;
+    homeSize=size;
+    // ResizeObserver fires throughout a sheet drag. Only fit the settled canvas.
+    clearTimeout(homeFitTimer);
+    homeFitTimer=setTimeout(()=>{
+        if(mobileHomeOverview()&&$('map-tools').hidden&&treeData.length)
+            fitHomeView({animate:motionOK(),duration:.32,maxZoom:18});
+    },100);
+}
 function scheduleLayout(){if(layoutTimer)return;layoutTimer=requestAnimationFrame(()=>{layoutTimer=null;updateAdaptiveLayout();});}
 let lastLayoutKey='';
 function updateAdaptiveLayout(){
@@ -1152,7 +1265,7 @@ function updateAdaptiveLayout(){
     const browserBodyStyle=getComputedStyle(document.querySelector('.panel-body'));
     document.body.classList.toggle('short-reading',sheet&&document.body.classList.contains('tree-card-open')&&(viewport?.width||innerWidth)>(viewport?.height||innerHeight)&&(viewport?.height||innerHeight)<parseFloat(getComputedStyle(document.documentElement).fontSize)*26);
     if(document.body.classList.contains('tree-card-open'))syncPlantReaderLayout();
-    if(sheet&&!wasSheet&&walkView==='walking')sheetState=walkingDetailsOpen?'expanded':'peek';
+    if(sheet&&!wasSheet&&walkView==='walking')sheetState=isTreeNavigation()?'half':walkingDetailsOpen?'expanded':'peek';
     if(sheet&&isDragging)setSheetHeight(draggedSheetHeight);
     else if(sheet!==wasSheet||uiPanel.dataset.sheetState!==sheetState)setSheetState(sheetState,false);
     else setSheetHeight(sheet?sheetHeights()[sheetState]:null);
@@ -1187,6 +1300,7 @@ function updateAdaptiveLayout(){
     if(resized){lastLayoutKey=key;mapView.resize();}
     positionOpenPopovers();
     mapView.setViewportPadding(getMapPadding(),resized);
+    syncHomeMap(key);
 }
 function pauseFollow(){if(!navigation.follow)return;navigation.follow=false;map?.stop();updateNavigation();}
 map?.on('dragstart',pauseFollow);
@@ -1213,8 +1327,8 @@ $('home-stop-list').onclick=event=>{const button=event.target.closest('[data-tre
 $('close-browser').onclick=()=>{
     if(walk.status!=='active'){showHome();return;}
     walkingDetailsOpen=false;walkView='walking';renderWalkingDetails();setWalkView('walking');
-    if(isSheetLayout())setSheetState('peek');
-    $('walk-trees').focus({preventScroll:true});
+    if(isSheetLayout())setSheetState(isTreeNavigation()?'half':'peek');
+    $(isTreeNavigation()?'detail-back':'walk-trees').focus({preventScroll:true});
 };
 $('browser-trees-tab').onclick=()=>{if(walkView==='browse')$('tree-search').focus({preventScroll:true});else {showBrowser();$('browser-trees-tab').focus({preventScroll:true});}};
 function refreshResults(){
@@ -1250,7 +1364,7 @@ $('skip-stop').onclick=skipStop;
 $('show-route').onclick=()=>{closeUtility();pauseFollow();if(isSheetLayout())setSheetState('peek');fitHomeView({animate:motionOK()});};
 $('resume-follow').onclick=()=>{
     if(navigation.follow){pauseFollow();return;}
-    navigation.follow=true;navigation.lastFollow=null;followLocation(true);updateNavigation();
+    navigation.follow=true;navigation.lastFollow=null;navigation.course=null;followLocation(true);updateNavigation();
 };
 $('recenter-location').onclick=()=>{navigation.lastFollow=null;followLocation(true,true);};
 $('nav-tree').onclick=openWalkingDetails;
@@ -1267,9 +1381,13 @@ $('map-tools-toggle').onclick=()=>{
     if(opening&&locationEnabled)locationTracker?.start();
 };
 $('walk-trees').onclick=showBrowser;
-$('finish-walk').onclick=()=>{
-    const dialog=$('finish-walk-confirm');dialog.returnValue='';dialog.showModal();
-};
+function confirmFinishWalk(){
+    const dialog=$('finish-walk-confirm');
+    $('finish-walk-title').textContent=isTreeNavigation()?'Exit navigation?':'Finish this walk?';
+    dialog.returnValue='';
+    dialog.showModal();
+}
+$('finish-walk').onclick=confirmFinishWalk;
 $('finish-walk-confirm').onclose=event=>{
     if(event.currentTarget.returnValue==='finish')completeWalking('finished');
 };
@@ -1290,11 +1408,6 @@ $('walk-return').onchange=event=>{
     if(walk.status==='preview'&&walk.mode!=='single')selectWalkMode(walk.mode,false);else refreshWalk();
     updateWalkChoices();
 };
-$('walk-stop-time').onchange=event=>{
-    walkingPreferences.stopMinutes=Number(event.target.value);saveWalkingPreferences();
-    if(walk.status==='preview'&&walk.mode!=='single')selectWalkMode(walk.mode,false);else if(walkingReady)refreshWalk();
-    updateWalkChoices();
-};
 let enableLegacyAutoCentre=false;
 try{
     const saved=JSON.parse(localStorage.getItem(WALK_PREFS_KEY)||'{}');
@@ -1309,6 +1422,7 @@ if(enableLegacyAutoCentre)saveWalkingPreferences();
 else applyWalkingPreferences();
 const adaptiveObserver=new ResizeObserver(scheduleLayout);adaptiveObserver.observe(uiPanel);adaptiveObserver.observe($('walk-strip'));adaptiveObserver.observe(document.querySelector('.header-top'));
 adaptiveObserver.observe($('map'));
+adaptiveObserver.observe($('tree-navigation'));
 for(const id of ['map-tools','walk-menu','custom-panel'])adaptiveObserver.observe($(id));
 adaptiveObserver.observe(document.querySelector('.detail-nav'));
 adaptiveObserver.observe($('walk-home'));

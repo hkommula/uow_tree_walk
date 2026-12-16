@@ -44,8 +44,8 @@ try{
     assert.equal(await evaluate('__watch.count'),1);
     await evaluate('[...__watch.active.values()][0].fail({code:1})');
     assert.equal(await evaluate('locationTracker.isTracking()'),false);
-    await click('start-walk');assert.ok(await evaluate('document.getElementById("walk-location").open'));
-    await click('enable-walk-location');
+    await click('start-walk');assert.ok(await evaluate('!document.getElementById("walk-location").open'));
+    await click('gps-toggle');
     assert.equal(await evaluate('walk.status'),'active');
     assert.equal(await evaluate('__watch.active.size'),1);
     const initial=await evaluate('({target:walk.target,order:currentRoute.map(tree=>tree.id)})');
@@ -149,7 +149,11 @@ try{
     await click('detail-walk');
     assert.deepEqual(await evaluate('({target:walk.target,returnTarget:walk.returnTarget,route:currentRoute.map(tree=>tree.id)})'),
         {target:detour,returnTarget:target,route});
-    await click('nav-tree');await click(`bv-${detour}`);
+    assert.ok(await evaluate('isTreeNavigation()&&$("walk-strip").hidden&&$("detail-back").title.includes("detour")'));
+    await click('detail-back');
+    assert.ok(await evaluate(`walk.target===${target}&&!walk.detour&&!isTreeNavigation()&&!$("walk-strip").hidden&&!visitedStops.has(${detour})`));
+    await evaluate(`activateTree(${detour})`);await click('detail-walk');
+    await click(`bv-${detour}`);
     assert.equal(await evaluate('walk.target'),target);
     assert.equal(await evaluate('walk.detour'),null);
     await evaluate('toggleVisited(walk.target)');
@@ -186,9 +190,10 @@ try{
     assert.ok(await evaluate(`discoveries.has(${detour})`));
 
     await evaluate('newWalk();walk.returnToStart=true;selectWalkMode("single",false,[treeData.find(tree=>!discoveries.has(tree.id)&&campusNetwork.distance(walkOrigin(),tree)>25)])');
-    await click('start-walk');await click('start-without-location');
+    await click('start-walk');
     const single=await evaluate('walk.target');
-    await click('nav-tree');await click(`bv-${single}`);
+    assert.ok(await evaluate('isTreeNavigation()&&$("walk-strip").hidden&&$("finish-walk").hidden'));
+    await click(`bv-${single}`);
     assert.deepEqual(await evaluate('({status:walk.status,view:walkView,returning:walk.returning})'),{status:'complete',view:'browse',returning:false});
     assert.ok(await evaluate(`discoveries.has(${single})&&document.querySelector('#app-status[data-category=success] button')`));
     assert.ok((await styledButtons('#app-status button')).every(button=>button.visibleLabel&&button.icon&&button.filled&&button.touchTarget));

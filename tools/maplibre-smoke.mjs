@@ -19,6 +19,8 @@ try{
     await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await call('Page.navigate',{url:'http://127.0.0.1:8765/'});await waitMap();
     await call('Page.removeScriptToEvaluateOnNewDocument',{identifier:init.identifier});
+    assert.equal(await evaluate('mapView.basemap'),'aerial');
+    await evaluate('mapView.setBasemap("dark")');
     await waitFor('map.getStyle()?.sources?.openmaptiles&&map.getLayer("uow-buildings-fill")',30000);
     assert.equal(await evaluate('maplibregl.getVersion()'),'5.24.0');
     assert.equal(await evaluate('typeof L'),'undefined');
@@ -62,15 +64,11 @@ try{
     const destination=await evaluate('({latitude:targetTree().lat,longitude:targetTree().lng,accuracy:5})');
     await call('Emulation.setGeolocationOverride',destination);
     await evaluate('document.getElementById("gps-toggle").click();');
-    await waitFor('locationTracker.isTracking()&&userLoc&&mapView.data.get("uow-gps").data.features.length>=2');
+    await waitFor('locationTracker.isTracking()&&userLoc&&mapView.data.get("uow-gps").data.features.length>=1');
     assert.equal(await evaluate('window.__gps.active.size'),1);
     assert.notEqual(await evaluate('document.getElementById("app-status").dataset.category'),'gps','a fresh fix clears an old GPS warning');
-    assert.equal(await evaluate('mapView.data.get("uow-nearby").data.features.length'),0);
-    await evaluate('document.getElementById("custom-nearby-labels").checked=true;document.getElementById("custom-nearby-labels").dispatchEvent(new Event("change"));updateDynamicGPSContexts();');
-    assert.ok(await evaluate('mapView.data.get("uow-nearby").data.features.length>0'));
-    await evaluate('document.getElementById("custom-nearby-labels").checked=false;document.getElementById("custom-nearby-labels").dispatchEvent(new Event("change"));');
-    assert.equal(await evaluate('mapView.data.get("uow-nearby").data.features.length'),0);
-    await evaluate('document.getElementById("custom-nearby-labels").checked=true;document.getElementById("custom-nearby-labels").dispatchEvent(new Event("change"));');
+    await waitFor('mapView.data.get("uow-nearby").data.features.length>0');
+    assert.equal(await evaluate('document.querySelector("#custom-nearby-labels,#custom-repeat-paths,#custom-haptics,#walk-stop-time")'),null);
     assert.equal(await evaluate('locationTracker._normalizeHeading(null)'),null);
     assert.equal(await evaluate('locationTracker.heading=null;locationTracker._onOrientation({alpha:90,absolute:false});locationTracker.getHeading()'),null);
     assert.equal(await evaluate('locationTracker._onOrientation({alpha:90,absolute:true});locationTracker.getHeading()'),270);
@@ -186,7 +184,8 @@ try{
     await call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await settle();
     assert.equal(await evaluate('sheetState'),'peek');
 
-    for(const [id,key,layer]of [['custom-campus-paths','campusPaths','uow-paths-line'],['custom-repeat-paths','repeatPaths','uow-repeats-line']]){
+    assert.equal(await evaluate('map.getLayoutProperty("uow-repeats-line","visibility")'),'visible');
+    for(const [id,key,layer]of [['custom-campus-paths','campusPaths','uow-paths-line']]){
         await evaluate(`document.getElementById('${id}').checked=false;document.getElementById('${id}').dispatchEvent(new Event('change'));`);
         assert.equal(await evaluate(`customSettings.${key}`),false);
         assert.equal(await evaluate(`map.getLayoutProperty('${layer}','visibility')`),'none');

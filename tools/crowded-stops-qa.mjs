@@ -18,6 +18,7 @@ try{
     await c.call('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
     await c.call('Page.navigate',{url:'http://127.0.0.1:8765/?crowded-stops'});await c.waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready',30000);
     await c.call('Page.removeScriptToEvaluateOnNewDocument',{identifier:init.identifier});
+    await c.evaluate('mapView.setBasemap("dark")');
     await c.waitFor('mapView.ready&&mapView.basemap==="dark"&&mapView.boundary&&map.getSource("openmaptiles")&&map.loaded()',30000);
     await c.evaluate('walk.startId=treeData.find(t=>t.name==="Bolwarra").id;selectWalkMode("full",false);showHome();fitHomeView({animate:false})');await settle();
     assert.deepEqual(await c.evaluate('currentRoute.filter(t=>["Bolwarra","Coachwood"].includes(t.name)).map(t=>t.name).sort()'),['Bolwarra','Coachwood']);

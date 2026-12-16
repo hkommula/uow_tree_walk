@@ -272,19 +272,6 @@
             <label class="custom-row"><span><i class="bi bi-cursor" aria-hidden="true"></i> Auto-centre on selection</span><input id="auto-centre-selection" type="checkbox" checked></label>
             <div id="perspective-setting" class="setting-row"><span id="perspective-label" class="tools-section-label">Perspective</span><div class="dimension-control ui-tabs" role="group" aria-labelledby="perspective-label"><button id="mode-2d" type="button" aria-label="Switch to 2D overhead view" aria-pressed="true">2D</button><button id="mode-3d" type="button" aria-label="Switch to 3D view" aria-pressed="false">3D</button></div></div>
             <div class="more-preferences" role="group" aria-label="Additional preferences">
-            <label class="custom-row"><span><i class="bi bi-clock" aria-hidden="true"></i> Time at each tree</span><span class="compact-control compact-field compact-select"><select id="walk-stop-time"><option value="1">1 min</option><option value="1.5" selected>1½ min</option><option value="3">3 min</option></select></span></label>
-            <label class="custom-row">
-                <span><i class="bi bi-phone-vibrate"></i> Haptics</span>
-                <input id="custom-haptics" type="checkbox" checked>
-            </label>
-            <label class="custom-row">
-                <span><i class="bi bi-intersect"></i> Repeat paths</span>
-                <input id="custom-repeat-paths" type="checkbox" checked>
-            </label>
-            <label class="custom-row">
-                <span><i class="bi bi-tags"></i> Nearby labels</span>
-                <input id="custom-nearby-labels" type="checkbox" checked>
-            </label>
             <label class="custom-row campus-path-setting">
                 <span><i class="bi bi-signpost-split" aria-hidden="true"></i> Campus paths</span>
                 <input id="custom-campus-paths" type="checkbox" checked>
@@ -369,6 +356,7 @@
         </div>
         <div id="tree-detail-view">
             <div class="detail-nav">
+                <div id="tree-navigation" hidden></div>
                 <button class="back-btn symbol-action" id="detail-back" onclick="returnFromTreeDetails()" aria-label="Back to Tour List" title="Back to Tour List"><i class="bi bi-arrow-left" aria-hidden="true"></i><span>Trees</span></button>
                 <span id="detail-mini-coords" class="detail-mini-coords"></span>
                 <div class="tree-stepper" role="group" aria-label="Explore trees">
@@ -413,9 +401,9 @@
             <div class="tools-basemap-setting">
                 <span id="basemap-label" class="tools-section-label">Map appearance</span>
                 <div id="basemap" class="segmented-control ui-tabs" role="radiogroup" aria-labelledby="basemap-label">
-                    <label title="UOW Midnight Explorer"><input type="radio" name="basemap" value="dark" aria-label="Dark: UOW Midnight Explorer" checked><span><i class="bi bi-moon segment-icon" aria-hidden="true"></i><span class="segment-text">Dark</span></span></label>
+                    <label title="UOW Midnight Explorer"><input type="radio" name="basemap" value="dark" aria-label="Dark: UOW Midnight Explorer"><span><i class="bi bi-moon segment-icon" aria-hidden="true"></i><span class="segment-text">Dark</span></span></label>
                     <label title="Outdoor light map"><input type="radio" name="basemap" value="light" aria-label="Light: Outdoor map"><span><i class="bi bi-sun segment-icon" aria-hidden="true"></i><span class="segment-text">Light</span></span></label>
-                    <label title="Aerial imagery"><input type="radio" name="basemap" value="aerial" aria-label="Aerial imagery"><span><i class="bi bi-layers segment-icon" aria-hidden="true"></i><span class="segment-text">Aerial</span></span></label>
+                    <label title="Aerial imagery"><input type="radio" name="basemap" value="aerial" aria-label="Aerial imagery" checked><span><i class="bi bi-layers segment-icon" aria-hidden="true"></i><span class="segment-text">Aerial</span></span></label>
                 </div>
             </div>
             <div id="tools-perspective-slot"></div>
@@ -447,11 +435,9 @@
                     <defs>
                         <path id="postmark-top" d="M69 55a39 39 0 0 1 78 0"/>
                         <path id="postmark-bottom" d="M60 55a48 48 0 0 0 96 0"/>
-                        <path id="postmark-wave" d="M1 0q13 -6 26 0t26 0t26 0"/>
                     </defs>
                     <g fill="none" stroke="currentColor" stroke-width="1.3">
                         <circle cx="108" cy="55" r="52"/><circle cx="108" cy="55" r="35"/>
-                        <use href="#postmark-wave" y="46"/><use href="#postmark-wave" y="55"/><use href="#postmark-wave" y="64"/>
                     </g>
                     <text text-anchor="middle" fill="currentColor">
                         <textPath href="#postmark-top" startOffset="50%">WOLLONGONG</textPath>
@@ -568,14 +554,14 @@
             </button>
         </div>
         <div id="about-modal-body" class="about-modal-body">
-            <div class="about-release">
-                <span id="app-version">Local preview</span>
-                <button id="app-update-check" type="button" class="walk-btn">Check for updates</button>
-                <span id="app-update-result" role="status"></span>
-                <button id="app-update-about-apply" type="button" class="walk-btn" hidden>Update</button>
-            </div>
             <div id="welcome-content" class="markdown-content">Loading welcome...</div>
         </div>
+        <footer class="about-release">
+            <span id="app-version">Local preview</span>
+            <button id="app-update-check" type="button"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i><span>Check Updates</span></button>
+            <span id="app-update-result" role="status"></span>
+            <button id="app-update-about-apply" type="button" class="walk-btn" hidden>Update</button>
+        </footer>
     </div>
 </div>
 
@@ -630,8 +616,10 @@ function sheetHeights() {
     const safe=parseFloat(panelStyle.paddingBottom)||0;
     const minTarget=parseFloat(panelStyle.getPropertyValue('--target-min'))||44;
     const sheetMaximum=h*parseFloat(panelStyle.getPropertyValue('--sheet-expanded'));
-    const defaultHeight=h*parseFloat(panelStyle.getPropertyValue('--sheet-default'));
-    const peek=Math.min(sheetMaximum,Math.max(minTarget,dragHandleContainer.offsetHeight+panelHeader.offsetHeight)+safe);
+    const direct=document.body.classList.contains('tree-navigating');
+    const defaultHeight=h*(direct&&h>=600?.47:parseFloat(panelStyle.getPropertyValue('--sheet-default')));
+    const headerHeight=direct?Math.max(86,document.querySelector('.detail-nav').offsetHeight+12):panelHeader.offsetHeight;
+    const peek=Math.min(sheetMaximum,Math.max(minTarget,dragHandleContainer.offsetHeight+headerHeight)+safe);
     let expanded=sheetMaximum;
     const bodyStyle=getComputedStyle(document.querySelector('.panel-body'));
     if(typeof walkView!=='undefined'&&walkView==='summary'){
@@ -649,7 +637,7 @@ function setSheetState(state, sync = true) {
     sheetState = state;
     if(isSheetLayout()&&typeof walkView!=='undefined'&&walkView==='walking')walkingDetailsOpen=state!=='peek'&&!walk.returning&&!!targetTree();
     uiPanel.dataset.sheetState = state;
-    uiPanel.classList.toggle('sheet-hidden',state === 'peek' && isSheetLayout());
+    uiPanel.classList.toggle('sheet-hidden',state === 'peek' && isSheetLayout()&&!isTreeNavigation());
     dragHandleContainer.setAttribute('aria-expanded',String(state !== 'peek'));
     dragHandleContainer.setAttribute('aria-label',`Tree panel: ${state}. Activate to resize; use arrow keys for size.`);
     if(typeof syncCardHeader==='function')syncCardHeader();
@@ -757,11 +745,14 @@ function getMapPadding(){
 function flyToVisible(latlng,zoom,options={}){mapView.focus(latlng,zoom??mapView.getZoom(),getMapPadding(),options);}
 function fitHomeView(options={}){mapView.fitBounds(getWalkBounds(),getMapPadding(),options);}
 function recenterVisibleMap(options={}){if(activeTree)flyToVisible([activeTree.lat,activeTree.lng],mapView.getZoom(),options);else fitHomeView(options);}
+function mobileHomeOverview(){
+    return isSheetLayout()&&walkView==='home'&&walk.status!=='active';
+}
 function getWalkBounds(){
     const navigating=typeof walk!=='undefined'&&['active','paused','saved'].includes(walk.status);
-    const route=navigating?(walk.returning?[returnPoint()]:pendingTrees()):(currentRoute.length?currentRoute:treeData);
+    const route=mobileHomeOverview()?treeData:navigating?(walk.returning?[returnPoint()]:pendingTrees()):(currentRoute.length?currentRoute:treeData);
     const points=route.map(t=>[t.lng,t.lat]);
-    if(navigating&&points.length){const origin=walkOrigin();points.push([origin.lng,origin.lat]);}
+    if(navigating&&!mobileHomeOverview()&&points.length){const origin=walkOrigin();points.push([origin.lng,origin.lat]);}
     if(!points.length)return getCampusBounds();
     const west=Math.min(...points.map(p=>p[0])),east=Math.max(...points.map(p=>p[0])),south=Math.min(...points.map(p=>p[1])),north=Math.max(...points.map(p=>p[1]));
     const dx=Math.max(.0001,(east-west)*.12),dy=Math.max(.0001,(north-south)*.12);
@@ -779,8 +770,6 @@ let endpointTwoFingerHoldTimer = null;
 const visitedStops = new Set();
 const discoveries = new Set();
 let userLoc = null;
-const hapticAlertedTreeIds = new Set();
-let lastHapticAt = 0;
 let campusNetwork = new CampusRouting.CampusNetwork();
 let networkSegments = [];
 let activeTreeId = null;
@@ -788,9 +777,6 @@ let activeTree = null;
 let lastUserRouteRenderLoc = null;
 let gpsUpdateQueued = false;
 const customSettings = {
-    haptics: true,
-    repeatPaths: false,
-    nearbyLabels: false,
     campusPaths: true
 };
 const CUSTOM_SETTINGS_KEY = 'uowTreeWalkCustomSettings';
@@ -800,16 +786,8 @@ let dialogReturnFocus = null;
 function loadCustomSettings() {
     try {
         const saved = JSON.parse(localStorage.getItem(CUSTOM_SETTINGS_KEY) || '{}');
-        Object.assign(customSettings, {
-            haptics: saved.haptics !== false,
-            repeatPaths: saved.repeatPaths === true,
-            nearbyLabels: saved.nearbyLabels === true,
-            campusPaths: saved.campusPaths !== false
-        });
+        customSettings.campusPaths = saved.campusPaths !== false;
     } catch (e) {
-        customSettings.haptics = true;
-        customSettings.repeatPaths = false;
-        customSettings.nearbyLabels = false;
         customSettings.campusPaths = true;
     }
 }
@@ -819,13 +797,7 @@ function saveCustomSettings() {
 }
 
 function syncCustomSettingsUI() {
-    const haptics = document.getElementById('custom-haptics');
-    const repeatPaths = document.getElementById('custom-repeat-paths');
-    const nearbyLabels = document.getElementById('custom-nearby-labels');
     const campusPaths = document.getElementById('custom-campus-paths');
-    if (haptics) haptics.checked = customSettings.haptics;
-    if (repeatPaths) repeatPaths.checked = customSettings.repeatPaths;
-    if (nearbyLabels) nearbyLabels.checked = customSettings.nearbyLabels;
     if (campusPaths) campusPaths.checked = customSettings.campusPaths;
 }
 
@@ -835,20 +807,10 @@ function bindCustomSettings() {
     syncCustomSettingsUI();
     syncCampusPathsLayer();
 
-    [
-        ['custom-haptics', 'haptics'],
-        ['custom-repeat-paths', 'repeatPaths'],
-        ['custom-nearby-labels', 'nearbyLabels'],
-        ['custom-campus-paths', 'campusPaths']
-    ].forEach(([id, key]) => {
-        document.getElementById(id)?.addEventListener('change', event => {
-            customSettings[key] = event.target.checked;
-            saveCustomSettings();
-            if (key === 'nearbyLabels') updateDynamicGPSContexts();
-            if (key === 'repeatPaths') generateSmartRoutes({force:true});
-            if (key === 'campusPaths') syncCampusPathsLayer();
-            syncCustomSettingsUI();
-        });
+    document.getElementById('custom-campus-paths').addEventListener('change', event => {
+        customSettings.campusPaths = event.target.checked;
+        saveCustomSettings();
+        syncCampusPathsLayer();
     });
 
     document.getElementById('custom-welcome')?.addEventListener('click', () => {
@@ -1101,34 +1063,11 @@ function getBearingDegrees(from, to) {
     return (Math.atan2(y, x) / DEG + 360) % 360;
 }
 
-function triggerNearbyHaptic(distance) {
-    if (!customSettings.haptics || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
-    const now = Date.now();
-    if (now - lastHapticAt < 7000) return;
-    lastHapticAt = now;
-    navigator.vibrate(distance <= 10 ? [35, 45, 35] : 28);
-}
-
-function updateHapticProximity(proximityItems) {
-    if (!customSettings.haptics) return;
-    proximityItems.forEach(({ tree, distance }) => {
-        if (distance > 25) hapticAlertedTreeIds.delete(tree.id);
-    });
-
-    const nearest = proximityItems
-        .filter(item => item.distance <= 20 && !hapticAlertedTreeIds.has(item.tree.id))
-        .sort((a, b) => a.distance - b.distance)[0];
-
-    if (!nearest) return;
-    hapticAlertedTreeIds.add(nearest.tree.id);
-    triggerNearbyHaptic(nearest.distance);
-}
 
 function updateDynamicGPSContexts(){
     if(!userLoc){clearNearbyLabels();return;}
     const proximity=treeData.map(tree=>({tree,distance:getDistance(userLoc.lat,userLoc.lng,tree.lat,tree.lng)}));
-    if(walk.status!=='active'&&userLoc.accuracy<=35)updateHapticProximity(proximity);
-    const nearby=customSettings.nearbyLabels&&userLoc.accuracy<=50?proximity.filter(p=>p.distance<=NEARBY_LABEL_DISTANCE).sort((a,b)=>a.distance-b.distance).slice(0,NEARBY_LABEL_LIMIT):[];
+    const nearby=userLoc.accuracy<=50?proximity.filter(p=>p.distance<=NEARBY_LABEL_DISTANCE).sort((a,b)=>a.distance-b.distance).slice(0,NEARBY_LABEL_LIMIT):[];
     mapView.setNearbyLabels(nearby.map(({tree,distance})=>({type:'Feature',geometry:{type:'Point',coordinates:[tree.lng,tree.lat]},properties:{label:`${tree.name} - ${Math.round(distance)}m`}})));
     if(activeTree)updateDetailMiniCoords(activeTree);
 }
@@ -1139,7 +1078,7 @@ const detailContentArea = document.getElementById('detail-content-area');
 const detailMiniCoords = document.getElementById('detail-mini-coords');
 
 function updateDetailMiniCoords(tree) {
-    if (!detailMiniCoords || !tree) return;
+    if (!detailMiniCoords || !tree || isTreeNavigation()) return;
     const leg = walkingLeg(walkOrigin(),tree);
     detailMiniCoords.innerHTML = userLoc&&userLoc.accuracy<=50 ? symbolMetric('footprints',formatDistance(leg.distance),`${formatDistance(leg.distance)} ${leg.network?'via paths':'direct estimate'}`) : actionHTML(userLoc?'exclamation-triangle':'geo-alt',userLoc?'Weak GPS':'GPS off');
     detailMiniCoords.title=userLoc&&userLoc.accuracy<=50?'Walking distance from your location.':userLoc?'Waiting for accurate GPS.':'Enable location to see distance from you.';
@@ -1197,6 +1136,10 @@ stopsList.addEventListener('click', event => {
 
 function activateTree(id, options = {}) {
     if(!treeById.has(id))return;
+    if(!options.walking&&isTreeNavigation()&&id===walk.target){
+        if(isSheetLayout())setSheetState('half');
+        return;
+    }
     if(!options.walking){
         if(walkView!=='detail'){
             detailReturnView=walkView;
@@ -1269,6 +1212,12 @@ try { locationEnabled = localStorage.getItem(LOCATION_PREF_KEY) !== 'false'; } c
 
 function saveLocationPreference(enabled) {
     locationEnabled = enabled;
+    if(enabled&&walk.status==='active'){
+        walk.resumeGPS=true;
+        walk.gpsPlanPending=!walk.returnOrigin;
+        navigation.follow=true;
+        navigation.lastFollow=null;
+    }
     try { localStorage.setItem(LOCATION_PREF_KEY, String(enabled)); } catch {}
 }
 
@@ -1290,7 +1239,7 @@ function scheduleGPSRefresh(forceRouteRefresh = false) {
 function resetGPSContext(quality = 'off', stopFollow = false) {
     userLoc = null;
     document.body.dataset.gpsQuality=quality;
-    if(typeof walk !== 'undefined') { if(stopFollow) navigation.follow = false; navigation.lastTrack=null; clearArrival(); updateNavigation(); refreshBrowserOrigin(); }
+    if(typeof walk !== 'undefined') { if(stopFollow){navigation.follow=false;resetTravel();} navigation.lastTrack=null; clearArrival(); updateNavigation(); refreshBrowserOrigin(); }
     if (activeTree) updateDetailMiniCoords(activeTree);
     lastUserRouteRenderLoc = null;
     clearNearbyLabels();

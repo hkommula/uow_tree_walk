@@ -14,12 +14,12 @@ const guidanceActionsReachable=()=>c.evaluate(`(()=>{
 })()`);
 const checkPopup=async id=>{
     await settle();
-    const geometry=await c.evaluate(`(()=>{const panel=document.getElementById('${id}'),r=panel.getBoundingClientRect(),anchor='${id}'==='custom-panel'?panel.popoverAnchor:openUtility.toggle,a=anchor.getBoundingClientRect(),v=visualViewport;return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:v.width,height:v.height,gap:Math.min(Math.abs(r.bottom-a.top),Math.abs(r.top-a.bottom)),font:parseFloat(getComputedStyle(document.documentElement).fontSize)};})()`);
+    const geometry=await c.evaluate(`(()=>{const panel=document.getElementById('${id}'),r=panel.getBoundingClientRect(),anchor='${id}'==='custom-panel'?panel.popoverAnchor:openUtility.toggle,a=anchor.getBoundingClientRect(),v=visualViewport;return {anchorTop:a.top,anchorBottom:a.bottom,left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:v.width,height:v.height,gap:Math.min(Math.abs(r.bottom-a.top),Math.abs(r.top-a.bottom)),font:parseFloat(getComputedStyle(document.documentElement).fontSize)};})()`);
     assert.ok(geometry.left>=0&&geometry.top>=0&&geometry.right<=geometry.width+1&&geometry.bottom<=geometry.height+1,`${id} stays inside visual viewport: ${JSON.stringify(geometry)}`);
-    if(id!=='map-tools')assert.ok(geometry.gap<=geometry.font*1.5,`${id} stays near its trigger`);
+    if(id!=='map-tools')assert.ok(geometry.gap<=geometry.font*1.5,`${id} stays near its trigger (${JSON.stringify(geometry)})`);
 };
 try{
-    const init=await c.call('Page.addScriptToEvaluateOnNewDocument',{source:'localStorage.clear();'});
+    const init=await c.call('Page.addScriptToEvaluateOnNewDocument',{source:'localStorage.clear();localStorage.setItem("uowTreeWalkMapSettingsV1",JSON.stringify({basemap:"dark"}));'});
     await c.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await c.call('Page.navigate',{url:'http://127.0.0.1:8765/'});
     await c.waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready&&map.getStyle()?.sources?.openmaptiles',30000);

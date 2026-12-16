@@ -120,13 +120,14 @@ try {
     })()`), 'wide tables scroll independently and active HTML is removed');
     await c.evaluate('closeAboutModal();openAboutModal()');
     assert.equal(await c.evaluate('document.querySelector("#welcome-content h1").textContent'), 'Markdown preview');
-    for (const [width,height,fontSize] of [[320,568,'100%'],[320,568,'200%'],[390,844,'200%'],[667,375,'100%']]) {
+    for (const [width,height,fontSize] of [[320,568,'100%'],[320,568,'200%'],[390,844,'200%'],[667,375,'100%'],[768,1024,'100%'],[1440,900,'100%']]) {
         await c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
         await c.evaluate(`(()=>{
             document.documentElement.style.fontSize='${fontSize}';
             const welcomeBody=document.getElementById('about-modal-body');
             welcomeBody.scrollTop=welcomeBody.scrollHeight;
             closeAboutModal();openAboutModal();
+            return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))));
         })()`);
         assert.ok(await c.evaluate(`(()=>{
             const close=document.getElementById('about-modal-close'), box=close.getBoundingClientRect();
@@ -136,9 +137,18 @@ try {
         assert.ok(await c.evaluate(`(()=>{
             const viewport=document.getElementById('about-modal-body');
             const button=document.getElementById('app-update-check');
-            const area=viewport.getBoundingClientRect(), box=button.getBoundingClientRect();
-            return viewport.scrollTop===0 && box.height>=44 && box.left>=area.left && box.right<=area.right &&
-                box.top>=area.top && box.bottom<=area.bottom &&
+            const area=button.closest('.about-release').getBoundingClientRect(), box=button.getBoundingClientRect();
+            const text=document.createRange();
+            text.selectNodeContents(button.querySelector('span'));
+            const icon=button.querySelector('i').getBoundingClientRect(),label=text.getBoundingClientRect();
+            const openedAtTop=viewport.scrollTop===0;
+            viewport.scrollTop=viewport.scrollHeight;
+            return openedAtTop && Math.abs(button.getBoundingClientRect().top-box.top)<1 && box.height>=44 &&
+                area.top>=viewport.getBoundingClientRect().bottom-1 && area.bottom<=innerHeight &&
+                icon.width>0 && text.getClientRects().length===1 && label.left>=icon.right &&
+                label.left-icon.right<=5 && icon.top<label.bottom && label.top<icon.bottom &&
+                box.left>=area.left && box.right<=area.right && box.top>=area.top && box.bottom<=area.bottom &&
+                button.scrollWidth<=button.clientWidth &&
                 button.contains(document.elementFromPoint(box.left+box.width/2,box.top+box.height/2));
         })()`), `Check for updates is visible and tappable at ${width}×${height} with ${fontSize} text`);
     }

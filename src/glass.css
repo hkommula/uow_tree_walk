@@ -160,7 +160,7 @@ input::placeholder { color:var(--text-muted); opacity:1; }
     display:block; min-inline-size:0; padding:var(--tree-label-padding);
     color:var(--tree-label-text); background:var(--tree-label-background);
     border:var(--tree-label-border); border-radius:var(--tree-label-radius);
-    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+    white-space:normal; overflow-wrap:anywhere;
     translate:0 var(--label-offset,0px);
 }
 .tree-focus-label:focus-visible { outline:none; }
@@ -832,13 +832,22 @@ body[data-walk-view=walking] .direction-arrow,.current-walk-badge { border:0; ba
     .about-modal-body .markdown-content h1 { font-size:var(--type-title); }
 }
 .about-release {
-    display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2);
-    margin-block-end:var(--space-section); padding-block-end:var(--space-2);
-    border-block-end:1px solid var(--border-soft); color:var(--text-main);
-    font-size:var(--type-caption); justify-content:space-between;
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+    flex:none; gap:0 8px; padding:2px min(5cqi,var(--space-section));
+    border-block-start:1px solid var(--border-soft); color:var(--text-main);
+    font-size:min(var(--type-caption),7cqi); overflow-wrap:anywhere;
 }
+#app-version { opacity:.78; }
+#app-update-check {
+    display:inline-flex; flex:none; align-items:center; gap:4px; margin-inline-start:auto;
+    padding:0; border:0; background:transparent; box-shadow:none; color:var(--accent-blue);
+    font:inherit; font-weight:var(--weight-label); white-space:nowrap; cursor:pointer;
+}
+#app-update-check .bi { font-size:1.1em; }
+#app-update-check:is(:hover,:focus-visible) span { text-decoration:underline; }
+#app-update-check:disabled { opacity:.65; cursor:wait; }
 .about-release .walk-btn { color:var(--accent-blue); background:var(--card-bg); }
-#app-update-result { flex-basis:100%; }
+#app-update-result { flex-basis:100%; max-block-size:20dvh; overflow:auto; padding-block:4px; }
 #app-update-result:empty { display:none; }
 #app-update {
     position:fixed; z-index:1002;
@@ -1137,3 +1146,78 @@ body.outdoor .tree-card-open .tree-hero .detail-badge {
 #lightbox-stage[data-zoomed=true] #lightbox-img { cursor:grab; }
 #lightbox-img[hidden] { display:none; }
 #lightbox-status { flex:none; margin:0; text-align:center; font-size:var(--type-body); }
+
+/* Keep all three actions reachable in a single row above the mobile sheet. */
+body.sheet-layout #tools-walk-summary { grid-template-columns:minmax(0,1fr); }
+body.sheet-layout #tools-walk-summary .summary-actions {
+    grid-template-columns:repeat(3,minmax(0,1fr)); padding-inline-start:0; border-inline-start:0;
+}
+body.sheet-layout #tools-walk-summary .summary-actions>button {
+    grid-column:auto; flex-direction:column; justify-content:center; align-items:center;
+    padding-inline:2px; gap:.2rem; white-space:normal; overflow-wrap:anywhere;
+    text-align:center; font-size:var(--type-caption);
+}
+
+/* Walk to Tree shares the reader and its scroll position with live guidance. */
+body.tree-navigating:not(.sheet-layout) #ui-panel {
+    block-size:auto; max-block-size:calc(var(--viewport-height) - 2 * var(--space));
+}
+@media (min-width:64rem) {
+    body.tree-navigating:not(.sheet-layout) {
+        --panel-width:clamp(400px,31vi,456px); --reader-padding:16px; --reader-section-gap:8px;
+    }
+}
+body.tree-navigating .detail-card .feature-info { background:transparent; padding:0; }
+body.tree-navigating .detail-nav {
+    display:flex; align-items:center; gap:8px; margin-block-end:6px; padding:0;
+}
+body.tree-navigating :is(.tree-stepper,#detail-mini-coords,#detail-walk,.detail-walk-slot),
+#tree-navigation:not([data-bearing]) .direction-arrow,
+#tree-navigation #nav-name, #tree-navigation[data-arrived] #nav-distance,
+#tree-navigation #nav-distance:empty { display:none; }
+#tree-navigation:not([hidden]) {
+    display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center;
+    flex:1; min-inline-size:0; gap:2px 0; line-height:1.3;
+}
+#tree-navigation .direction-arrow {
+    grid-area:2/1/4; align-self:center; inline-size:1.75rem; block-size:auto;
+    margin-inline-end:6px; color:var(--accent-blue); font-size:1.6rem;
+}
+#tree-navigation #nav-distance {
+    grid-area:2/2; display:flex; flex-wrap:wrap; gap:2px .75rem; color:var(--text-main);
+    font-size:var(--type-body); font-weight:var(--weight-semibold);
+}
+#tree-navigation #nav-guidance {
+    grid-area:3/2; display:flex; align-items:center; gap:4px; margin:0;
+    font-size:.875rem; line-height:1.3; overflow-wrap:anywhere;
+}
+#tree-navigation[data-arrived] #nav-guidance {
+    color:var(--accent-green); font-size:var(--type-body); font-weight:var(--weight-semibold);
+}
+body.tree-navigating .detail-nav #detail-back {
+    color:var(--text-muted); background:transparent; min-block-size:44px;
+    min-inline-size:44px; justify-content:center; padding:4px; font-size:var(--type-caption);
+}
+body.tree-navigating .detail-nav #detail-back:hover { background:var(--surface-hover); }
+body.tree-navigating .detail-card .detail-primary-actions {
+    grid-template-columns:minmax(0,1fr) auto; gap:6px;
+}
+body.tree-navigating .detail-card .detail-head { padding-block:6px 2px; }
+body.tree-navigating .detail-card .popup-img-wrap { block-size:clamp(108px,19dvh,176px); }
+body.tree-navigating .detail-footer { padding-block-start:4px; }
+body.tree-navigating .detail-card .plant-tab-panel { padding-block:8px; }
+body.tree-navigating .detail-card #plant-overview:not([hidden]) { gap:8px; }
+body.tree-navigating.sheet-layout .panel-body { padding-block:0 4px; }
+body.tree-navigating.sheet-layout .detail-card .popup-img-wrap { block-size:clamp(84px,13dvh,128px); }
+body.tree-navigating.sheet-layout .tree-hero .detail-head { grid-area:1/1; padding-block:0 6px; }
+body.tree-navigating.sheet-layout .tree-hero :is(.popup-img-wrap,.passport-reader) { grid-area:2/1; }
+body.tree-navigating.sheet-layout [data-sheet-state=peek] #detail-content-area { display:none; }
+body.tree-navigating.sheet-layout [data-sheet-state=peek] #tree-navigation #nav-name {
+    grid-area:1/1/2/-1; display:block; font-size:var(--type-body); overflow-wrap:anywhere;
+}
+body.tree-navigating.sheet-layout .detail-nav {
+    max-block-size:45%; overflow-y:auto; overscroll-behavior:contain; align-items:safe center;
+}
+body.tree-navigating.sheet-layout [data-sheet-state=peek] .detail-nav {
+    max-block-size:100%; margin:0;
+}

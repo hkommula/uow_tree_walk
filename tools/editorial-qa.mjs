@@ -8,7 +8,7 @@ const capture=async name=>writeFile(`.qa/editorial-${name}.png`,Buffer.from((awa
 try{
     await mkdir('.qa',{recursive:true});
     await c.call('Network.enable');
-    const init=await c.call('Page.addScriptToEvaluateOnNewDocument',{source:'localStorage.clear();'});
+    const init=await c.call('Page.addScriptToEvaluateOnNewDocument',{source:'localStorage.clear();localStorage.setItem("uowTreeWalkMapSettingsV1",JSON.stringify({basemap:"dark"}));'});
     await c.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await c.call('Page.navigate',{url:'http://127.0.0.1:8765/?editorial'});
     await c.waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready&&map.getLayer("uow-tree-points")',30000);

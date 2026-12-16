@@ -16,6 +16,19 @@
             (!previous||location.timestamp>previous.timestamp);
     }
     const reliable=(location,now)=>(location?.accuracy<=50)&&validFix(location,null,now);
+    // Use displacement, not phone orientation. Retain the anchor across short
+    // steps, but never derive a bearing across a gap or a GPS jump.
+    function travelBearing(anchor,fix,previous,now=Date.now()){
+        if(!anchor||!reliable(fix,now)||Math.max(anchor.accuracy,fix.accuracy)>25)return null;
+        const seconds=(fix.timestamp-anchor.timestamp)/1000;
+        if(seconds<=0||seconds>25||Number.isFinite(fix.speed)&&fix.speed<.5)return null;
+        const a=xy([anchor.lat,anchor.lng]),b=xy([fix.lat,fix.lng]),metres=length(a,b);
+        if(metres<Math.max(6,anchor.accuracy,fix.accuracy)||metres/seconds>3.5||metres/seconds<.45)return null;
+        const course=(Math.atan2(b[0]-a[0],b[1]-a[1])*180/Math.PI+360)%360;
+        if(!Number.isFinite(previous))return course;
+        const delta=(course-previous+540)%360-180;
+        return Math.abs(delta)<8?previous:(previous+delta*.65+360)%360;
+    }
     function locate(path,location){
         if(!path||path.length<2)return null;
         const origin=xy([location.lat,location.lng]);
@@ -56,5 +69,5 @@
         const nearest=xy([Math.max(south,Math.min(north,location.lat)),Math.max(west,Math.min(east,location.lng))]);
         return length(origin,nearest)>Math.max(35,location.accuracy);
     }
-    return {maxFixAge,isFresh,validFix,reliable,locate,lookAhead,rerouteState,outsideCampus};
+    return {travelBearing,maxFixAge,isFresh,validFix,reliable,locate,lookAhead,rerouteState,outsideCampus};
 });
