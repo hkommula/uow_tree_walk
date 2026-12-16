@@ -1,4 +1,5 @@
 {
   "version": "1.0.1",
-  "updatePolicy": "silent"
+  "updatePolicy": "mandatory",
+  "_comment": "silent, mandatory, optional"
 }
