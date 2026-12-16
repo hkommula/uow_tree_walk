@@ -132,6 +132,10 @@ try{
     assert.equal(await evaluate('Object.keys(map.getStyle().sources).some(id=>!id.startsWith("uow-"))'),false);
     assert.equal(await evaluate('caches.keys().then(keys=>keys.some(key=>key.startsWith("uow-tree-walk-")))'),true);
     assert.equal(await evaluate('caches.match("src/icons/herbarium.svg").then(response=>!!response)'),true);
+    await click('open-passport');
+    assert.ok(await evaluate(`$('tree-passport').open && $('passport-progress').value===discoveries.size &&
+        !!document.querySelector('.passport-tree[data-id="${visited}"][data-collected=true]')`));
+    await click('close-passport');
     console.log('Offline reload restored paths, trees, route and discoveries, and rendered cached Welcome Markdown.');
 
     await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
@@ -140,6 +144,8 @@ try{
     const route=await evaluate('currentRoute.map(tree=>tree.id)');
     const detour=await evaluate('treeData.find(tree=>!currentRoute.includes(tree)&&campusNetwork.distance(walkOrigin(),tree)>25).id');
     await evaluate(`activateTree(${detour})`);
+    await click('tree-favourite');
+    assert.equal(await evaluate(`walk.passport.favourites.has(${detour})`),true);
     await click('detail-walk');
     assert.deepEqual(await evaluate('({target:walk.target,returnTarget:walk.returnTarget,route:currentRoute.map(tree=>tree.id)})'),
         {target:detour,returnTarget:target,route});
@@ -270,6 +276,7 @@ try{
     await click('clear-photo-cache');
     await waitFor('window.beforeReset===undefined&&typeof walkingReady!=="undefined"&&walkingReady',30000);
     assert.ok(await evaluate(`walk.status==='preview'&&walk.mode==='quick'&&walk.elapsed===0&&walk.finishReason===null&&
+        walk.passport.favourites.size===0&&walk.passport.dates.size===0&&walk.passport.previousWalks===0&&
         visitedStops.size===0&&discoveries.size===0&&walk.journal.length===0&&activeTreeId===null&&walkView==='home'&&
         customSettings.campusPaths&&walkingPreferences.autoCentreSelection&&mapView.settings.route&&locationEnabled&&
         Object.keys(localStorage).filter(key=>key.startsWith('uowTreeWalk')).every(key=>[WALK_KEY,'uowTreeWalkMapSettingsV1'].includes(key))&&

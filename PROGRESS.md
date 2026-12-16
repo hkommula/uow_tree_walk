@@ -1,5 +1,13 @@
 # Tree Walk progress
 
+## Tree Passport
+
+- Build a personal collection of photographic tree stamps, first discovery dates, favourite trees, family and walk counts and quiet discovery milestones. Keep the experience accessible during walks and offline on phones, tablets and desktop.
+- Inspected the shared Guided Walk and Explore Trees header, reader, completion flow, V1 storage, undo journal, release packaging and service worker. Reuse the lifetime discoveries set and stable tree keys. Older visits earn stamps without invented dates.
+- Added optional passport data to the V1 session in `src/walk-storage.js` and `src/walk-session.js`. The walk counts include fully completed routes. Undo reopens a completed route and retains a previous walk’s stamp on a repeat visit.
+- Added the shared header entry, reader heart and stamp, completion link and native collection dialog across `index.html`, `src/walk-experience.js`, `src/tree-passport.js` and `src/tree-passport.css`. Registered local assets in `service-worker.js`.
+- All 50 unit tests passed, including `tests/tree-passport.test.cjs` for older records, date validation, ID migration, repeat visits and walk totals. `tools/passport-qa.mjs` passed eight layouts, active guidance, completion, undo, favourite changes, reload, scroll and keyboard return. `tools/walking-reliability-qa.mjs` verified offline stamps and reset. Reviewed screenshots and adjusted statistics, text wrapping and the scrolling collection. Checking the upgrade via `tools/update-qa.mjs` and rerunning the map and browser suites.
+
 ## Whole-app usability and workflow review
 
 - Review the planner, tree browser, reader, guidance, progress, settings, Welcome and updates across phone, tablet and desktop. Fix interaction and layout problems while preserving the existing design and saved walks.

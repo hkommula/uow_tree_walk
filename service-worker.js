@@ -9,9 +9,9 @@ const urlFor = path => new URL(path, scope).href;
 const localShell = [
     'index.html', 'manifest.webmanifest', 'about.md', 'campus_paths.geojson', 'UOW_boundary.geojson',
     'src/trees.csv', 'src/trees_links.json', 'photos/optimized/manifest.json',
-    ...['design-tokens', 'walk', 'tree-card', 'midnight', 'editorial', 'glass'].map(name => 'src/' + name + '.css'),
+    ...['design-tokens', 'walk', 'tree-card', 'midnight', 'editorial', 'glass', 'tree-passport'].map(name => 'src/' + name + '.css'),
     ...['campus-scene', 'campus-scene-worker', 'campus-routing', 'location-tracker', 'map-label-layout', 'map-theme',
-        'map-view', 'walk-core', 'walk-session', 'walk-storage', 'walk-navigation', 'tree-reader', 'walk-experience',
+        'map-view', 'walk-core', 'walk-session', 'walk-storage', 'walk-navigation', 'tree-reader', 'tree-passport', 'walk-experience',
         'app-updates', 'markdown'].map(name => 'src/' + name + '.js'),
     ...['polygon-clipping.min.js', 'papaparse.min.js', 'maplibre-gl.js', 'maplibre-gl.css', 'bootstrap-icons.min.css',
         'fonts/bootstrap-icons.woff2', 'marked.umd.js', 'purify.min.js'].map(name => 'src/vendor/' + name),

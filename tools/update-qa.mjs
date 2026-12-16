@@ -136,6 +136,9 @@ try {
     console.log('The legacy worker waits for the old tab to close, and the new build restores the saved walk.');
 
     await closeAbout();
+    assert.ok(await evaluate(`[...discoveries].some(id=>treeById.get(id).key===${JSON.stringify(legacyVisit)} && !walk.passport.dates.has(id))`));
+    await evaluate('activateTree([...discoveries][0]);document.getElementById("tree-favourite").click();returnFromTreeDetails();showHome()');
+    assert.equal(await evaluate('walk.passport.favourites.size'), 1);
     await evaluate("navigator.serviceWorker.controller.postMessage({type:'client-build',buildId:appRelease.buildId})");
     const geo = files.get('a').urls.get('campus_paths.geojson');
     const glyph = [...files.get('a').urls].find(([path]) => path.endsWith('/0-255.pbf'))[1];
@@ -220,6 +223,10 @@ try {
     await offline(true);
     await call('Page.reload');
     await build('d');
+    await evaluate('showHome()');
+    await click('open-passport');
+    assert.ok(await evaluate('$("tree-passport").open && $("passport-hearts").textContent==="1" && $("passport-progress").value>0'));
+    await click('close-passport');
     await openAbout();
     await click('app-update-check');
     assert.match(await evaluate("$('app-update-result').textContent"), /Offline/);

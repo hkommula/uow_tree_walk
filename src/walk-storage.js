@@ -16,6 +16,19 @@
         const ids=values=>[...new Set(Array.isArray(values)?values.map(id).filter(Boolean):[])];
         const visited=new Set(saved.visited);
         const discover=new Set([...(Array.isArray(raw.discoveries)?ids(raw.discoveries):saved.visited),...saved.visited]);
+        const passport=Session.newPassport();
+        const history=raw.passport;
+        if(Number.isSafeInteger(history?.previousWalks)&&history.previousWalks>=0){
+            passport.previousWalks=history.previousWalks;
+        }
+        passport.favourites=new Set(ids(history?.favourites));
+        passport.revisits=new Set(ids(history?.revisits).filter(treeId=>visited.has(treeId)));
+        for(const [key,date] of Object.entries(history?.dates||{})){
+            const treeId=id(key);
+            if(!discover.has(treeId)||typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
+            const day=new Date(date+'T00:00:00Z');
+            if(Number.isFinite(day.getTime())&&day.toISOString().startsWith(date))passport.dates.set(treeId,date);
+        }
         const skipped=new Set(saved.skipped.filter(treeId=>!visited.has(treeId)));
         const validTarget=treeId=>treeId&&!visited.has(treeId)&&!skipped.has(treeId);
         const detour=Session.unfinished(saved.status)&&validTarget(id(raw.detour))?id(raw.detour):null;
@@ -27,7 +40,7 @@
                 position:id(entry.position),estimate:Math.max(0,Number(entry.estimate)||0),
                 detour:id(entry.detour),returnTarget:id(entry.returnTarget),order:ids(entry.order)}];
         });
-        return {...saved,visited,discover,skipped,detour,journal,returnTarget:detour?id(raw.returnTarget):null,
+        return {...saved,passport,visited,discover,skipped,detour,journal,returnTarget:detour?id(raw.returnTarget):null,
             target:saved.status==='complete'?null:detour||(saved.route.includes(saved.target)&&validTarget(saved.target)?saved.target:null),
             resumeGPS:raw.resumeGPS===true,
             returnToStart:raw.returnToStart===true,returning:Session.unfinished(saved.status)&&raw.returning===true,
@@ -50,7 +63,13 @@
     function encode({walk,route,visited,discover,treeById,elapsed,ui}){
         const key=id=>treeById.get(id)?.key||null;
         const keys=ids=>[...ids].map(key).filter(Boolean);
+        const passport=walk.passport||Session.newPassport();
         return {version:1,mode:walk.mode,status:walk.status,route:route.map(tree=>tree.key),
+            passport:{
+                favourites:keys(passport.favourites),previousWalks:passport.previousWalks,
+                revisits:keys(passport.revisits),
+                dates:Object.fromEntries([...passport.dates].filter(([id])=>discover.has(id)).map(([id,date])=>[key(id),date]))
+            },
             visited:keys(visited),discoveries:keys(discover),skipped:keys(walk.skipped),target:key(walk.target),
             start:key(walk.startId),position:key(walk.positionId),elapsed,distance:walk.distance,
             estimatedDistance:walk.estimatedDistance,detour:key(walk.detour),returnTarget:key(walk.returnTarget),

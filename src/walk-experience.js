@@ -5,7 +5,7 @@ const WALK_PREFS_VERSION=2;
 const ARRIVAL_DISTANCE=30;
 const walk={returning:false,returnOrigin:null,mode:'quick',status:'preview',skipped:new Set(),target:null,startId:null,positionId:null,resumeGPS:false,elapsed:0,distance:0,estimatedDistance:0,tick:null};
 const navigation={follow:false,lastTrack:null,lastFollow:null,lastRender:0,lastReroute:0,offRouteSince:0,arrivalReadings:[],arrivalId:null};
-Object.assign(walk,{journal:[],detour:null,returnTarget:null,finishReason:null,returnToStart:false,gpsPlanPending:false});
+Object.assign(walk,{journal:[],detour:null,returnTarget:null,finishReason:null,returnToStart:false,gpsPlanPending:false,passport:WalkSession.newPassport()});
 let listFilter='all',listSort='name',searchText='',walkingReady=false,statusTimer=null,previewTimer=null,layoutTimer=null,walkSaveAvailable=true;
 let nearbyRadius=250,suspendedAt=null,suspendedSensors=false;
 let walkView='home',detailReturnView='home',walkingDetailsOpen=false,openUtility=null;
@@ -69,7 +69,7 @@ async function clearCachedTreeWalkData(){
     }finally{clearTimeout(timeout);channel.port1.close();}
 }
 async function clearTreeWalkCache(){
-    if(resettingTreeWalk||!window.confirm('Clear Tree Walk cache? This resets all walk progress, visited trees, settings and cached photos on this device.'))return;
+    if(resettingTreeWalk||!window.confirm('Clear Tree Walk cache? This resets walk progress, visited trees, passport stamps, favourites, settings and cached photos on this device.'))return;
     const button=$('clear-photo-cache');
     resettingTreeWalk=button.disabled=true;
     try{
@@ -96,6 +96,7 @@ function showDataError(){
     setWalkView('browse');
 }
 function applyWalkView(){
+    if(walkView!=='detail')TreePassport.leaveReader();
     document.body.dataset.walkView=walkView;
     document.body.dataset.walkStatus=walk.status;
     const header=$('walk-trees-header'),navigation=header.querySelector('.browser-navigation'),headerSlot=walkView==='browse'?$('browser-header-slot'):$('home-header-slot');
@@ -123,7 +124,8 @@ function syncCardHeader(){
     if(walkView==='walking')$('walk-strip').hidden=open;
     const destination=walkView==='walking'?'walking':detailReturnView;
     const backLabel=destination==='browse'?'Trees':destination==='summary'?'Summary':'Back to walk';
-    setAction('detail-back','arrow-left',backLabel,destination==='browse'?'Back to trees':backLabel);
+    if(TreePassport.reading)setAction('detail-back','arrow-left','Passport','Back to Tree Passport');
+    else setAction('detail-back','arrow-left',backLabel,destination==='browse'?'Back to trees':backLabel);
     const menu=$('walk-menu-toggle'),readingHeader=document.querySelector('.detail-nav');
     if(open){if(menu.parentElement!==readingHeader)readingHeader.append(menu);}
     else if(menu.parentElement!==$('walk-overflow-actions'))$('walk-overflow-actions').append(menu);
@@ -190,6 +192,7 @@ function openWalkingDetails(){
     $('detail-back').focus({preventScroll:true});
 }
 function returnFromTreeDetails(){
+    if(TreePassport.reading){TreePassport.back();return;}
     if(walkView==='walking'||(detailReturnView==='walking'&&WalkSession.unfinished(walk.status))){
         walkingDetailsOpen=false;walkView='walking';renderWalkingDetails();setWalkView('walking');
         if(isSheetLayout())setSheetState('peek');
@@ -511,6 +514,7 @@ async function initializeWalkExperience(){
     }else if(ui?.camera)map?.jumpTo({center:ui.camera.slice(0,2),zoom:Math.min(19,Math.max(15,ui.camera[2]))});
     else fitHomeView({animate:false,maxZoom:18});
     restoringWalkUI=false;saveWalk();
+    $('open-passport').disabled=false;
     startDefaultLocation();
 }
 let plannerChoiceSignature='';
@@ -532,6 +536,7 @@ function updateWalkChoices(){
     }
 }
 function exitSelectedWalk({nearby=false}={}){
+    WalkSession.archiveWalk(walk,currentRoute,visitedStops);
     settleTimer();
     Object.assign(walk,{status:'exploring',target:null,positionId:null,elapsed:0,distance:0,estimatedDistance:0,tick:null,resumeGPS:false});
     Object.assign(navigation,{follow:false,lastTrack:null,lastFollow:null,offRouteSince:0,arrivalId:null,arrivalReadings:[]});
@@ -546,6 +551,7 @@ function exitSelectedWalk({nearby=false}={}){
 function selectWalkMode(mode,notify=true,selection=null){
     if(!walkingReady)return;
     if(mode==='nearby'){exitSelectedWalk({nearby:true});return;}
+    WalkSession.archiveWalk(walk,currentRoute,visitedStops);
     if(walk.status==='active')settleTimer();
     if(mode==='single'&&!selection){selection=currentRoute.slice(0,1);if(!selection.length)mode='quick';}
     visitedStops.clear();Object.assign(walk,{detour:null,returnTarget:null,journal:[],finishReason:null,gpsPlanPending:false,resumeGPS:false,returning:false,returnOrigin:null});
@@ -721,6 +727,7 @@ function toggleVisited(id){
     if(!treeById.has(id))return;
     if(treeWasVisited(id)||visitedStops.has(id)){undoWalkAction(id);return;}
     const reachedTarget=WalkSession.unfinished(walk.status)&&id===walk.target;
+    const firstVisit=!discoveries.has(id);
     const onWalk=WalkSession.unfinished(walk.status)&&(currentRoute.some(tree=>tree.id===id)||reachedTarget);
     WalkSession.record(walk,'visit',id,{visited:visitedStops,discover:discoveries,route:currentRoute,walkVisit:onWalk});
     if(reachedTarget){
@@ -736,7 +743,8 @@ function toggleVisited(id){
     if(reachedTarget){
         walkingDetailsOpen=false;setWalkView(walk.status==='active'?'walking':'home');
         if(isSheetLayout())setSheetState(walk.status==='active'?'peek':'half');
-        showStatus(walkSaveAvailable?'Visit saved. The next tree is ready.':'Visit recorded for this page. The next tree is ready.');
+        const message=firstVisit?'Passport stamp collected.':'Visit saved.';
+        showStatus(walkSaveAvailable?message+' The next tree is ready.':'Visit recorded for this page. The next tree is ready.');
     }
     refreshWalk();
 }
@@ -772,7 +780,11 @@ function undoWalkAction(id=null){
     if(!undone){
         if(id===null)return;
         const restoredStop=legacySkip||visitedStops.delete(id);
-        if(!legacySkip)discoveries.delete(id);
+        // Full Walk can outgrow the undo journal. Preserve stamps from previous walks.
+        if(!legacySkip&&!walk.passport.revisits.delete(id)){
+            discoveries.delete(id);
+            walk.passport.dates.delete(id);
+        }
         if(restoredStop&&walk.status==='complete'&&walk.finishReason==='exhausted'){
             walk.status='paused';walk.target=id;
         }
@@ -827,6 +839,7 @@ function walkSummaryHTML(compact=false){
         if(elapsed>0)stats.push(`<div><strong>${elapsed<60000?'&lt;1':minutes} min</strong><span>Duration</span></div>`);
         return `<h2>${walk.finishReason==='finished'?'Walk finished':'Walk complete'}</h2>
             ${stats.length?`<div class="summary-grid completion-stats" style="--summary-columns:${stats.length}">${stats.join('')}</div>`:''}
+            <button id="summary-passport" class="passport-entry" type="button" aria-haspopup="dialog" aria-controls="tree-passport" onclick="TreePassport.open()">${actionHTML('passport','Tree Passport')}<span>${discoveries.size} / ${treeData.length}</span>${actionHTML('chevron-right')}</button>
             <div class="summary-actions completion-actions"><button class="walk-btn walk-flow-button primary symbol-action" data-summary-action="primary" type="button" onclick="continueExploring()">${actionHTML('tree','Continue exploring')}</button>
             <button class="walk-flow-button symbol-action new-walk-action" type="button" onclick="newWalk()">${actionHTML('arrow-repeat','New walk')}</button>
             ${walk.journal.some(entry=>entry.action==='visit')?`<button class="walk-flow-button symbol-action" data-summary-undo type="button" onclick="undoLastVisit()">${actionHTML('arrow-counterclockwise','Undo last visit')}</button>`:''}</div>`;

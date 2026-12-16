@@ -227,6 +227,7 @@
     <link rel="stylesheet" href="src/midnight.css">
     <link rel="stylesheet" href="src/editorial.css">
     <link rel="stylesheet" href="src/glass.css">
+    <link rel="stylesheet" href="src/tree-passport.css">
     <link rel="preload" href="src/fonts/Montserrat.woff" as="font" type="font/woff" crossorigin>
 </head>
 <body>
@@ -309,6 +310,9 @@
                     <div class="walk-trees-brand">
                         <span class="herbarium-mark"><img class="campus-sprig" src="src/icons/herbarium.svg" alt="" width="698" height="1330" decoding="async"></span>
                         <div><p class="eyebrow">Wollongong Campus</p><h1>Tree Walk</h1></div>
+                        <button id="open-passport" class="passport-entry" type="button" aria-haspopup="dialog" aria-controls="tree-passport" aria-label="Open Tree Passport" disabled>
+                            <i class="bi bi-passport" aria-hidden="true"></i><span>Passport</span>
+                        </button>
                     </div>
                     <nav class="browser-navigation ui-tabs" aria-label="Tree Walk views">
                         <button id="close-browser" class="symbol-action" aria-current="page"><span>Guided Walk</span></button>
@@ -431,6 +435,50 @@
     <button id="undo-walk" class="walk-btn symbol-action ui-row" hidden><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span>Undo</span></button>
 </div>
 
+<dialog id="tree-passport" aria-labelledby="passport-title">
+    <header class="passport-bar">
+        <h2 id="passport-title"><i class="bi bi-passport" aria-hidden="true"></i>Tree Passport</h2>
+        <button id="close-passport" type="button" aria-label="Close Tree Passport" autofocus><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    </header>
+    <div id="passport-body">
+        <section class="passport-cover" aria-label="Your discoveries">
+            <div class="passport-imprint" aria-hidden="true">
+                <svg viewBox="0 0 170 110" focusable="false">
+                    <defs>
+                        <path id="postmark-top" d="M69 55a39 39 0 0 1 78 0"/>
+                        <path id="postmark-bottom" d="M60 55a48 48 0 0 0 96 0"/>
+                        <path id="postmark-wave" d="M1 0q13 -6 26 0t26 0t26 0"/>
+                    </defs>
+                    <g fill="none" stroke="currentColor" stroke-width="1.3">
+                        <circle cx="108" cy="55" r="52"/><circle cx="108" cy="55" r="35"/>
+                        <use href="#postmark-wave" y="46"/><use href="#postmark-wave" y="55"/><use href="#postmark-wave" y="64"/>
+                    </g>
+                    <text text-anchor="middle" fill="currentColor">
+                        <textPath href="#postmark-top" startOffset="50%">WOLLONGONG</textPath>
+                        <textPath href="#postmark-bottom" startOffset="50%">NSW · AUSTRALIA</textPath>
+                    </text>
+                </svg>
+            </div>
+            <p class="passport-campus">Wollongong Campus</p>
+            <h3><strong id="passport-count"></strong> <span id="passport-count-label"></span></h3>
+            <progress id="passport-progress" aria-label="Trees discovered"></progress>
+            <p id="passport-milestone"></p>
+            <dl class="passport-metrics">
+                <div><dt>Families</dt><dd id="passport-families"></dd></div>
+                <div><dt aria-label="Walks completed">Walks<span> completed</span></dt><dd id="passport-walks"></dd></div>
+                <div><dt>Favourites</dt><dd id="passport-hearts"></dd></div>
+            </dl>
+        </section>
+        <div id="passport-filters" role="group" aria-label="Passport collection">
+            <button type="button" data-collection="stamps" aria-pressed="true">Stamps</button>
+            <button type="button" data-collection="missing" aria-pressed="false">To find</button>
+            <button type="button" data-collection="favourites" aria-pressed="false">Favourites</button>
+        </div>
+        <p id="passport-hint" role="status"></p>
+        <ul id="passport-stamps" aria-label="Tree stamps"></ul>
+        <p id="passport-storage"></p>
+    </div>
+</dialog>
 <dialog id="finish-walk-confirm" class="walk-dialog" aria-labelledby="finish-walk-title" aria-describedby="finish-walk-message">
     <form method="dialog">
         <h2 id="finish-walk-title">Finish this walk?</h2>
@@ -942,7 +990,12 @@ function getDetailsHTML(tree){
     const gallery=treeGalleryHTML(tree);
     const detour=WalkSession.unfinished(walk.status)&&walk.target!==tree.id;
     const walkLabel=detour?'Detour to this tree':'Walk to this tree';
-    return `<article class="detail-card"><div class="detail-scroll"><div class="tree-hero${gallery?'':' without-image'}">${gallery}<div class="detail-head"><div class="tree-names"><h2 class="detail-title">${escapeHTML(tree.name)}</h2><p class="detail-botany"><em class="detail-sci">${escapeHTML(tree.scientific)}</em><span class="detail-family-inline"> <span aria-hidden="true">·</span> Family: ${escapeHTML(tree.family)}</span></p></div>${idx>=0?`<span class="detail-badge">Stop ${idx+1}</span>`:''}</div></div>
+    return `<article class="detail-card"><div class="detail-scroll"><div class="tree-hero${gallery?'':' without-image'}">${gallery}
+        <div class="passport-reader">
+            <span id="reader-stamp" hidden></span>
+            <button id="tree-favourite" type="button" aria-label="Favourite ${escapeHTML(tree.name)}" onclick="TreePassport.toggleFavourite(${tree.id})"></button>
+        </div>
+        <div class="detail-head"><div class="tree-names"><h2 class="detail-title">${escapeHTML(tree.name)}</h2><p class="detail-botany"><em class="detail-sci">${escapeHTML(tree.scientific)}</em><span class="detail-family-inline"> <span aria-hidden="true">·</span> Family: ${escapeHTML(tree.family)}</span></p></div>${idx>=0?`<span class="detail-badge">Stop ${idx+1}</span>`:''}</div></div>
         <div class="plant-tabs ui-tabs" role="tablist" aria-label="Plant information">
             <button type="button" id="plant-tab-overview" role="tab" aria-label="Overview" title="Overview" aria-selected="${treeDetailTab==='overview'}" aria-controls="plant-overview" tabindex="${treeDetailTab==='overview'?0:-1}" onclick="selectPlantTab('overview')" onkeydown="plantTabKeydown(event)">${actionHTML('book','Overview')}</button>
             <button type="button" id="plant-tab-resources" role="tab" aria-label="Plant resources" title="Plant resources" aria-selected="${treeDetailTab==='resources'}" aria-controls="plant-resources" tabindex="${treeDetailTab==='resources'?0:-1}" onclick="selectPlantTab('resources')" onkeydown="plantTabKeydown(event)">${actionHTML('link-45deg','Plant resources')}</button>
@@ -1114,6 +1167,7 @@ function syncCardVisitedState(id) { renderSidebar(); }
 function updateDetailVisitButton(id) {
     const btn = document.getElementById(`bv-${id}`);
     if (!btn) return;
+    TreePassport.syncReader(id);
     const undoSkip=document.getElementById('detail-undo-skip');
     if(undoSkip){
         if(!walk.skipped.has(id)&&document.activeElement===undoSkip)btn.focus({preventScroll:true});
@@ -1302,6 +1356,7 @@ document.getElementById('home-view').addEventListener('click', () => {
 
 </script>
 <script src="./src/tree-reader.js"></script>
+<script src="./src/tree-passport.js"></script>
 <script src="./src/walk-experience.js"></script>
 <script src="./src/app-updates.js"></script>
 </body>
