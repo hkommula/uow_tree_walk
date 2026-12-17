@@ -39,6 +39,16 @@ try{
     assert.equal(await evaluate('discoveries.size'),0,'recheck fix at click time');
     await evaluate('sendFix(20,4,3000);visit().click();deny()');
     assert.ok(await evaluate('discoveries.size===1&&!visit().disabled'));
+    await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+    assert.ok(await evaluate(`(()=>{
+        $('map-tools-toggle').click();
+        $('tools-walk-tab').click();
+        return document.querySelector('.tools-progress-count strong').getAnimations().length===1;
+    })()`),'a recorded visit celebrates when Walk is next visible');
+    await settle();
+    assert.ok(await evaluate(`renderWalkSummaries();
+        document.querySelector('.tools-progress-count strong').getAnimations().length===0`),'statistics refresh leaves the count still');
+    await evaluate('closeUtility()');
     await evaluate('visit().click()');
     assert.ok(await evaluate('!discoveries.size&&visit().disabled'));
     console.log('GPS absence, poor quality, 85 m, 25 m, expiry, denial and undo passed.');

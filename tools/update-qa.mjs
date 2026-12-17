@@ -154,7 +154,7 @@ try {
     await click('app-update-check');
     await waitFor("$('app-update-result').textContent.includes('1.0.1')");
     await click('app-update-about-apply');
-    await waitFor("$('app-update-result').textContent.includes('could not finish')", 40000);
+    await waitFor("$('app-update-result').textContent.includes('Update failed')", 40000);
     assert.equal(await hasShell('b'), false);
     assert.equal(await evaluate('appRelease.version'), '1.0.0');
     assert.ok(hits.some(hit => hit.path === 'version.json' && hit.search.startsWith('?_=')));
@@ -205,7 +205,7 @@ try {
     assert.equal(await evaluate('walk.status'), 'paused');
     assert.equal(await evaluate('walkingPreferences.autoCentreSelection'), false);
     assert.equal(await evaluate('JSON.parse(localStorage.getItem(WALK_KEY)).visited[0]'), legacyVisit);
-    assert.equal(await evaluate("$('app-version').textContent"), 'Version 2.0.0 · dddddddd');
+    assert.equal(await evaluate("$('app-version').textContent"), 'Version 2.0.0');
     assert.equal(await other.evaluate('appRelease.version'), '1.1.0');
     assert.equal(await hasShell('c'), true);
     await call('Target.closeTarget', {targetId: background.targetId});

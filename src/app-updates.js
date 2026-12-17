@@ -30,8 +30,7 @@
         history.replaceState(history.state, '', pageURL);
     }
     if (appRelease) {
-        $('app-version').textContent = 'Version ' + appRelease.version + ' · ' + buildId.slice(0, 8);
-        $('app-version').title = buildId + ' · ' + appRelease.deployedAt;
+        $('app-version').textContent = 'Version ' + appRelease.version;
     }
 
     function reportBuild() {
@@ -86,7 +85,9 @@
         const label = blocked ? 'Update when paused' : stalled ? 'Retry update' : 'Update';
         banner.hidden = !visible;
         aboutApply.hidden = !candidate;
-        applyButton.textContent = aboutApply.textContent = label;
+        applyButton.textContent = label;
+        aboutApply.title = label;
+        aboutApply.setAttribute('aria-label', label);
         applyButton.disabled = aboutApply.disabled = !!applying || wantUpdate;
         laterButton.hidden = candidate?.policy !== 'optional';
         if (visible) {
@@ -117,11 +118,11 @@
 
     function check(manual) {
         if (!appRelease) {
-            if (manual) message.textContent = 'Local preview. Update checks are available on published builds.';
+            if (manual) message.textContent = 'Local preview';
             return;
         }
         if (!navigator.onLine) {
-            if (manual) message.textContent = 'Offline. Check again when connected.';
+            if (manual) message.textContent = 'Offline';
             return;
         }
         if (checking) {
@@ -131,7 +132,7 @@
         if (!manual && (document.hidden || performance.now() - lastCheck < 30000)) return;
         lastCheck = performance.now();
         checkButton.disabled = true;
-        if (manual) message.textContent = 'Checking for updates…';
+        if (manual) message.textContent = 'Checking…';
         checking = (async () => {
             try {
                 const url = new URL('version.json', scope);
@@ -144,14 +145,14 @@
                 if (remote.buildId === buildId || Date.parse(remote.deployedAt) < Date.parse(appRelease.deployedAt)) {
                     candidate = null;
                     wantUpdate = false;
-                    return 'Tree Walk is up to date.';
+                    return 'Up to date';
                 }
                 if (remote.buildId !== candidate?.buildId) wantUpdate = false;
                 candidate = {...remote, policy: policyFor(remote)};
                 failedBuild = null;
-                return 'Version ' + remote.version + ' is available.';
+                return 'Update ' + remote.version;
             } catch {
-                return 'Could not check for updates. Try again when connected.';
+                return 'Check failed';
             }
         })().then(status => {
             if (manual) message.textContent = status;
@@ -270,8 +271,8 @@
         } catch {
             wantUpdate = false;
             failedBuild = target;
-            message.textContent = walkSaveAvailable ? 'Update could not finish. Try again later.' :
-                'Update paused. This browser could not save your walk.';
+            message.textContent = walkSaveAvailable ? 'Update failed' :
+                'Save failed';
         } finally {
             applying = false;
             render();
@@ -283,7 +284,7 @@
         if (!candidate) return;
         dismissed = attempted = failedBuild = null;
         wantUpdate = true;
-        message.textContent = walk.status === 'active' ? 'Tree Walk will update after you pause or finish.' : 'Preparing the update…';
+        message.textContent = walk.status === 'active' ? 'Pause to update' : 'Preparing…';
         render();
         scheduleRestart();
     }

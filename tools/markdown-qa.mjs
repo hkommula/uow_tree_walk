@@ -143,7 +143,13 @@ try {
             const icon=button.querySelector('i').getBoundingClientRect(),label=text.getBoundingClientRect();
             const openedAtTop=viewport.scrollTop===0;
             viewport.scrollTop=viewport.scrollHeight;
-            return openedAtTop && Math.abs(button.getBoundingClientRect().top-box.top)<1 && box.height>=44 &&
+            button.click();
+            const result=document.getElementById('app-update-result').getBoundingClientRect();
+            const textRange=document.createRange();
+            textRange.selectNodeContents(document.getElementById('app-update-result'));
+            return textRange.getClientRects().length===1 && result.left>=box.right && result.right<=area.right &&
+                Math.abs(button.closest('.about-release').getBoundingClientRect().top-area.top)<1 &&
+                openedAtTop && Math.abs(button.getBoundingClientRect().top-box.top)<1 && box.height>=44 &&
                 area.top>=viewport.getBoundingClientRect().bottom-1 && area.bottom<=innerHeight &&
                 icon.width>0 && text.getClientRects().length===1 && label.left>=icon.right &&
                 label.left-icon.right<=5 && icon.top<label.bottom && label.top<icon.bottom &&

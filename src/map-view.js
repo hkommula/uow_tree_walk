@@ -644,7 +644,7 @@
             const gpsCircle={'circle-pitch-alignment':'viewport','circle-pitch-scale':'viewport'};
             const position=['==','kind','position'];
             add({id:'uow-gps-radar',type:'circle',source:'uow-gps',filter:position,paint:{...gpsCircle,
-                'circle-radius':GPS_RADIUS*2-1,'circle-color':'#238bff','circle-opacity':.15,
+                'circle-radius':GPS_RADIUS*1.4-1,'circle-color':'#238bff','circle-opacity':.15,
                 'circle-stroke-width':1,'circle-stroke-color':'#238bff','circle-stroke-opacity':.45}});
             if(!this.map.hasImage('uow-course')){
                 const canvas=document.createElement('canvas');

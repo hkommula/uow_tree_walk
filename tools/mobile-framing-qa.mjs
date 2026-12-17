@@ -77,6 +77,7 @@ try{
             const fits=el=>el.scrollWidth<=el.clientWidth+1;
             const row=buttons=>buttons.every(button=>rect(button).width>=44&&rect(button).height>=44&&
                 Math.abs(rect(button).width-rect(buttons[0]).width)<1&&rect(button).top===rect(buttons[0]).top&&fits(button));
+            const mapCredits=$('tools-map').lastElementChild.matches('.map-attribution')&&panel.querySelectorAll('.map-attribution').length===1;
             $('tools-layers-tab').click();
             const layersHeight=rect(panel).height;
             $('tools-walk-tab').click();
@@ -88,7 +89,7 @@ try{
                 fits:fits(panel)&&fits(panel.querySelector('.map-tools-title'))&&fits(count)&&fits(estimate),
                 staysOnscreen:Math.abs(walk.bottom-visualViewport.height-visualViewport.offsetTop)<1&&
                     walk.top>=rect(document.querySelector('.map-controls')).bottom,
-                tabs:row(tabs),
+                mapCredits,tabs:row(tabs),
                 actions:row(actions)&&actions.map(button=>button.textContent).join('/')==='Explore/New walk/Finish'&&
                     actions.every(button=>rect(button.querySelector('i')).bottom<=rect(button.querySelector('span')).top),
                 progress:Math.abs(bar.right-rect(percent).right)<1&&bar.top>=rect(count).bottom&&bar.height<=4,
@@ -140,7 +141,10 @@ try{
     assert.ok(await evaluate('$("finish-walk-confirm").open'));
     await evaluate('$("finish-walk-confirm").close("finish")');
     await waitFor('walk.status==="complete"&&$("map-tools").hidden');
-    await evaluate(openWalkTab+';document.querySelector("#tools-walk-summary .summary-actions button:nth-child(2)").click()');
+    await evaluate(openWalkTab);
+    assert.ok(await evaluate(`document.querySelector('.tools-progress-heading h2').textContent==='Walk finished'&&
+        document.querySelector('.tools-progress-estimate').title.includes('elapsed')&&document.querySelector('[data-tools-finish]').disabled`));
+    await evaluate('document.querySelector("#tools-walk-summary .summary-actions button:nth-child(2)").click()');
     assert.ok(await evaluate('walkView==="home"&&walk.status==="preview"&&walk.mode==="quick"'));
     await evaluate(openWalkTab+';document.querySelector("#tools-walk-summary .summary-actions button").click()');
     assert.ok(await evaluate('walkView==="browse"&&$("map-tools").hidden'));

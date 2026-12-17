@@ -36,11 +36,14 @@ try{
     assert.ok(await evaluate('walk.status==="active"&&!$("walk-location").open&&!mapView.allTreesVisible'));
     await settle();
     assert.deepEqual(await evaluate(`['point','radar'].map(name=>['circle-radius','circle-stroke-width']
-        .reduce((sum,key)=>sum+map.getPaintProperty('uow-gps-'+name,key),0))`),[10,20]);
+        .reduce((sum,key)=>sum+map.getPaintProperty('uow-gps-'+name,key),0))`),[10,14]);
     await evaluate(`
         navigation.follow=true;
         userLoc={lat:UOW_CENTER[0],lng:UOW_CENTER[1],accuracy:4,timestamp:Date.now()-8000};
         followLocation(true);
+    `);
+    await waitFor('navigation.lastFollow&&!map.isMoving()');
+    await evaluate(`
         userLoc={...userLoc,lng:userLoc.lng+.0001,timestamp:Date.now()};
         followLocation();
     `);

@@ -335,7 +335,7 @@ function positionPopover(panel,anchor){
 }
 const toolTabs=[...$('tools-tabs').children];
 const layerContent=document.querySelector('.tools-advanced-content');
-const credits=document.querySelector('.map-attribution');
+let pendingToolsVisit=null;
 function selectToolTab(selected){
     for(const tab of toolTabs){
         const active=tab===selected;
@@ -346,6 +346,7 @@ function selectToolTab(selected){
     $('location-layer').checked=locationTracker.isTracking();
     $('map-tools').scrollTop=0;
     positionOpenPopovers();
+    celebrateToolsVisit();
 }
 function syncToolLayout(mobile){
     if($('tools-tabs').hidden===!mobile)return;
@@ -363,14 +364,12 @@ function syncToolLayout(mobile){
         document.querySelector('.walk-overview').prepend(field);
         $('layer-more').append($('auto-centre-selection').closest('label'),...preferences.querySelectorAll('.custom-row:not(.campus-path-setting)'));
         $('tools-layers').prepend(layerContent);
-        $('tools-layers').append(credits);
         selectToolTab(toolTabs[0]);
     }else{
         $('route-options').querySelector('.planner-row').prepend(field);
         $('custom-panel').prepend($('auto-centre-selection').closest('label'));
         preferences.append(...$('layer-more').querySelectorAll('.custom-row'));
         $('tools-advanced').append(layerContent);
-        $('tools-map').append(credits);
     }
     renderWalkSummaries();
 }
@@ -411,6 +410,7 @@ function toggleUtility(panelId,toggleId){
     const inspector=panelId==='map-tools';document.body.classList.toggle('map-inspector-open',inspector);uiPanel.inert=inspector;syncFinishWalkButton();
     syncCustomSettingsUI();panel.scrollTop=0;
     positionPopover(panel,toggle);
+    if(inspector)celebrateToolsVisit();
     scheduleLayout();
     panel.querySelector('button,input')?.focus({preventScroll:true});
 }
@@ -668,6 +668,7 @@ function updateWalkChoices(){
     }
 }
 function exitSelectedWalk({nearby=false}={}){
+    pendingToolsVisit=null;
     resetTravel();
     WalkSession.archiveWalk(walk,currentRoute,visitedStops);
     settleTimer();
@@ -685,6 +686,7 @@ function exitSelectedWalk({nearby=false}={}){
 }
 function selectWalkMode(mode,notify=true,selection=null){
     if(!walkingReady)return;
+    pendingToolsVisit=null;
     if(mode==='nearby'){exitSelectedWalk({nearby:true});return;}
     WalkSession.archiveWalk(walk,currentRoute,visitedStops);
     if(walk.status==='active'){settleTimer();resetTravel();}
@@ -877,6 +879,7 @@ function toggleVisited(id){
     const reachedTarget=WalkSession.unfinished(walk.status)&&id===walk.target;
     const firstVisit=!discoveries.has(id);
     const onWalk=WalkSession.unfinished(walk.status)&&(currentRoute.some(tree=>tree.id===id)||reachedTarget);
+    pendingToolsVisit=id;
     WalkSession.record(walk,'visit',id,{visited:visitedStops,discover:discoveries,route:currentRoute,walkVisit:onWalk});
     if(reachedTarget){
         const from=treeById.get(walk.positionId)||treeById.get(walk.startId);
@@ -923,6 +926,7 @@ function walkToTree(id){
     }
 }
 function undoWalkAction(id=null){
+    pendingToolsVisit=null;
     const undone=WalkSession.undo(walk,{visited:visitedStops,discover:discoveries},id);
     const legacySkip=id!==null&&!undone&&walk.skipped.delete(id);
     if(!undone){
@@ -969,17 +973,20 @@ function walkSummaryHTML(compact=false){
     if(compact){
         // Reuse estimates already rendered by the existing walking/planning UI;
         // opening or refreshing tools never calculates a different route.
-        const distance=$('stat-dist').textContent.includes('--')?'0 m':$('stat-dist').textContent,time=$('stat-time').textContent.includes('--')?'0 min':$('stat-time').textContent;
+        const complete=walk.status==='complete',mobile=isSheetLayout();
+        const distance=complete?formatDistance(walk.distance||walk.estimatedDistance):$('stat-dist').textContent.replace('--','0');
+        const time=complete?(elapsedTime()<60000&&elapsedTime()>0?'<1':minutes)+' min':$('stat-time').textContent.replace('--','0');
+        const estimateTitle=complete?'Walk distance and elapsed duration':'Approximate remaining walking distance and duration, including stops';
+        const heading=complete?(walk.finishReason==='finished'?'Walk finished':'Walk complete'):active?'Walk in progress':walk.status==='paused'?'Walk paused':'Walk progress';
         const label=primary==='Resume'?'Resume walk':primary;
-        const mobile=isSheetLayout();
         const mobileActions=mobile?`<button class="text-btn symbol-action" onclick="showBrowser()">${actionHTML('tree','Explore')}</button>
             <button class="text-btn symbol-action" onclick="newWalk()">${actionHTML('arrow-repeat','New walk')}</button>
             <button class="text-btn symbol-action" data-tools-finish onclick="confirmFinishWalk()" ${WalkSession.unfinished(walk.status)?'':'disabled'}>${actionHTML('flag','Finish')}</button>`:'';
         const actionClass=!active&&pending?'walk-btn primary':'text-btn';
-        return `<div class="tools-progress"><div class="tools-progress-heading"><h2 class="tools-section-label${mobile?' sr-only':''}">${walk.status==='complete'?(walk.finishReason==='finished'?'Walk finished':'Walk complete'):'Walk progress'}</h2><span class="summary-save" data-saved="${walkSaveAvailable}" role="img" aria-label="${saved}" title="${saved}">${actionHTML('phone')}<i class="save-indicator bi bi-${walkSaveAvailable?'check-circle-fill':'dash-circle-fill'}" aria-hidden="true"></i></span></div>
+        return `<div class="tools-progress"><div class="tools-progress-heading"><h2 class="tools-section-label${mobile&&!complete&&walk.status!=='paused'?' sr-only':''}">${heading}</h2><span class="summary-save" data-saved="${walkSaveAvailable}" role="img" aria-label="${saved}" title="${saved}">${actionHTML('phone')}<i class="save-indicator bi bi-${walkSaveAvailable?'check-circle-fill':'dash-circle-fill'}" aria-hidden="true"></i></span></div>
             <div class="tools-progress-stats"><p class="tools-progress-count"><strong>${progress.done} / ${progress.total}</strong><span>trees visited</span></p><span class="tools-progress-percent" aria-hidden="true">${progress.percent}%</span></div>
             ${walkProgressTrack(progress,'tools-progress-bar')}
-            ${!hasLeg?'':waitingForTreeGPS()?'<p class="tools-progress-estimate">Waiting for GPS</p>':`<p class="tools-progress-estimate" title="Approximate remaining walking distance and duration, including stops"><span>${actionHTML('footprints')}${escapeHTML(distance)}</span><span aria-hidden="true">·</span><span>${actionHTML('clock')}${mobile?'~':''}${escapeHTML(time)}${mobile?'':' estimated'}</span><span class="sr-only">${mobile?' estimated':''} remaining, including stops</span></p>`}
+            ${!hasLeg&&!complete?'':!complete&&waitingForTreeGPS()?'<p class="tools-progress-estimate">Waiting for GPS</p>':`<p class="tools-progress-estimate" title="${estimateTitle}"><span>${actionHTML('footprints')}${escapeHTML(distance)}</span><span aria-hidden="true">·</span><span>${actionHTML('clock')}${mobile&&!complete?'~':''}${escapeHTML(time)}${mobile||complete?'':' estimated'}</span><span class="sr-only">${complete?' elapsed':(mobile?' estimated':'')+' remaining, including stops'}</span></p>`}
         </div><div class="summary-actions">${mobileActions||`<button class="${actionClass} symbol-action" data-summary-action="primary" aria-label="${label}" title="${label}" onclick="${active?'pauseWalking()':pending?'requestWalkStart()':'continueExploring()'}">${actionHTML(active?'pause-fill':pending?'play-fill':'tree',label)}</button><button class="text-btn symbol-action new-walk-action" aria-label="Start a new walk" title="New walk" onclick="newWalk()">${actionHTML('arrow-repeat','New walk')}</button><button class="text-btn symbol-action" aria-label="Done with map tools" title="Done" onclick="closeUtility(true)">${actionHTML('check2','Done')}</button>`}</div>`;
     }
     if(walk.status==='complete'){
@@ -998,19 +1005,41 @@ function walkSummaryHTML(compact=false){
     }
     return `<div class="summary-heading"><h2>Your walk</h2><span class="summary-save" data-saved="${walkSaveAvailable}" role="img" aria-label="${saved}" title="${saved}">${actionHTML('phone')}<i class="save-indicator bi bi-${walkSaveAvailable?'check-circle-fill':'dash-circle-fill'}" aria-hidden="true"></i></span></div><div class="summary-grid"><div><strong>${progress.done} / ${progress.total}</strong><span>${actionHTML('check2-circle','Visited')}</span></div><div><strong>${formatDistance(walk.distance||walk.estimatedDistance)}</strong><span>${actionHTML('footprints',walk.distance?'GPS estimate':'Path estimate')}</span></div><div title="Elapsed time including stops"><strong>${minutes} min</strong><span>${actionHTML('clock','With stops')}</span></div></div>${walkProgressTrack(progress,'summary-progress-bar')}<div class="summary-actions"><button class="walk-btn primary symbol-action" data-summary-action="primary" aria-label="${primary}" title="${primary}" onclick="${active?'pauseWalking()':pending?'requestWalkStart()':'continueExploring()'}">${actionHTML(active?'pause-fill':pending?'play-fill':'tree',primary)}</button><button class="text-btn symbol-action new-walk-action" aria-label="Start a new walk" title="New walk" onclick="newWalk()">${actionHTML('arrow-repeat','New walk')}</button><button class="text-btn symbol-action" aria-label="Done: return to walk planning" title="Done" onclick="closeUtility();showHome()">${actionHTML('check2','Done')}</button>${undo?`<button type="button" class="text-btn symbol-action" data-summary-undo onclick="undoWalkAction()">${actionHTML('arrow-counterclockwise',undo==='skip'?'Undo skip':'Undo visit')}</button>`:''}</div>`;
 }
+function celebrateToolsVisit(){
+    const panel=$('tools-walk-summary');
+    if(pendingToolsVisit===null||panel.hidden||$('map-tools').hidden||document.hidden)return;
+    const visitedId=pendingToolsVisit;
+    pendingToolsVisit=null;
+    if(!motionOK())return;
+    const count=panel.querySelector('.tools-progress-count strong');
+    count?.animate([{transform:'scale(1.065)',color:'var(--walk-progress-saved)'},{transform:'scale(1)'}],
+        {duration:480,easing:'ease-out'});
+    const bar=panel.querySelector('.tools-progress-bar');
+    const percent=Number(bar?.getAttribute('aria-valuenow'));
+    if(percent>0&&(walk.status==='exploring'||visitedStops.has(visitedId))){
+        const total=walk.status==='exploring'?treeData.length:currentRoute.length;
+        const start=Math.max(0,1-100/(total*percent));
+        bar.firstElementChild.animate([{transform:`scaleX(${start})`},{transform:'scaleX(1)'}],
+            {duration:480,easing:'ease-out'});
+    }
+}
 function renderWalkSummaries(){
     for(const id of ['walk-summary','tools-walk-summary']){
         const panel=$(id),compact=id==='tools-walk-summary',html=walkSummaryHTML(compact);
         // Keep focus stable while the ten-second statistics refresh runs.
         if(panel.innerHTML===html)continue;
         const layoutChanged=compact&&(Boolean(panel.querySelector('[data-tools-finish]'))!==isSheetLayout());
-        if(!layoutChanged&&panel.contains(document.activeElement)){
+        if(!layoutChanged&&(panel.contains(document.activeElement)||compact&&panel.querySelector('.tools-progress'))){
             const doc=document.createElement('div');doc.innerHTML=html;
-            const selectors=compact?['.tools-progress']:['h2','.summary-grid','.summary-save','.summary-progress-bar'];
+            const selectors=compact?['.tools-progress-heading','.tools-progress-stats','.tools-progress-bar','.tools-progress-estimate']:['h2','.summary-grid','.summary-save','.summary-progress-bar'];
             for(const selector of selectors){
                 const current=panel.querySelector(selector),next=doc.querySelector(selector);
-                if(current&&next&&current.outerHTML!==next.outerHTML)current.replaceWith(next);
+                if(current&&next&&selector==='.tools-progress-bar'){
+                    for(const attr of ['aria-valuenow','aria-valuetext'])current.setAttribute(attr,next.getAttribute(attr));
+                    current.firstElementChild.style.width=next.firstElementChild.style.width;
+                }else if(current&&next&&current.outerHTML!==next.outerHTML)current.replaceWith(next);
                 else if(current&&!next)current.remove();
+                else if(next&&!current&&compact)panel.querySelector('.tools-progress').append(next);
                 else if(next&&!current)panel.querySelector('.summary-actions').before(next);
             }
             for(const selector of ['[data-summary-action]','[data-summary-undo]']){
@@ -1030,6 +1059,7 @@ function renderWalkSummaries(){
             if(finish)finish.disabled=doc.querySelector('[data-tools-finish]').disabled;
         }else panel.innerHTML=html;
     }
+    celebrateToolsVisit();
 }
 function showWalkSummary(){
     if(walk.status==='complete'&&!WalkSession.showsCompletionSummary(currentRoute,visitedStops,walk.finishReason)){continueExploring();return;}
