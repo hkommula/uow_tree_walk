@@ -16,6 +16,14 @@
             (!previous||location.timestamp>previous.timestamp);
     }
     const reliable=(location,now)=>(location?.accuracy<=50)&&validFix(location,null,now);
+    const visitRadius=30;
+    function visitStatus(location,distance,now=Date.now()){
+        if(!location||!validFix(location,null,now))return {allowed:false,reason:'GPS required'};
+        if(location.accuracy>visitRadius)return {allowed:false,reason:'Weak GPS'};
+        if(!Number.isFinite(distance)||distance<0)return {allowed:false,reason:'GPS required'};
+        const remaining=Math.ceil(distance-visitRadius);
+        return {allowed:remaining<=0,reason:remaining>0?`${remaining} m to go`:'',distance};
+    }
     // Use displacement, not phone orientation. Retain the anchor across short
     // steps, but never derive a bearing across a gap or a GPS jump.
     function travelBearing(anchor,fix,previous,now=Date.now()){
@@ -69,5 +77,5 @@
         const nearest=xy([Math.max(south,Math.min(north,location.lat)),Math.max(west,Math.min(east,location.lng))]);
         return length(origin,nearest)>Math.max(35,location.accuracy);
     }
-    return {travelBearing,maxFixAge,isFresh,validFix,reliable,locate,lookAhead,rerouteState,outsideCampus};
+    return {visitStatus,visitRadius,travelBearing,maxFixAge,isFresh,validFix,reliable,locate,lookAhead,rerouteState,outsideCampus};
 });

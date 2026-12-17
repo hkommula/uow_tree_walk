@@ -12,7 +12,7 @@ try{
         localStorage.setItem('uowTreeWalkWalkingPreferences',JSON.stringify({autoCentreSelection:false,arrivalThreshold:45,speed:55}));
     `});
     await c.call('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
-    await c.call('Page.navigate',{url:'http://127.0.0.1:8765/?browser-design-qa'});
+    await c.call('Page.navigate',{url:'http://127.0.0.1:8765/?testVisits=1&browser-design-qa'});
     await c.waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready&&!!map.getSource("uow-trees")',30000);
     await c.call('Page.removeScriptToEvaluateOnNewDocument',{identifier:init.identifier});
     await c.call('Network.setCacheDisabled',{cacheDisabled:false});

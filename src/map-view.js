@@ -460,10 +460,17 @@
         fitBounds(bounds,padding,options={}){
             if(!this.map||this.contextLost)return;
             const reduce=options.animate===false||window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            this.viewportPadding={...padding};this.map.setPadding(padding);
-            // MapLibre accounts for persistent transform padding itself. Passing
-            // it again as fit padding would subtract the panel twice.
-            this.map.fitBounds(bounds,{padding:0,maxZoom:options.maxZoom??19,bearing:this.map.getBearing(),pitch:this.map.getPitch(),linear:true,easing:cameraEasing,duration:reduce?0:(options.duration??.55)*1000});
+            this.viewportPadding={...padding};
+            // cameraForBounds already subtracts the persistent padding. Split
+            // only the size difference evenly to avoid shifting the bounds centre.
+            const current=this.map.getPadding();
+            const x=(padding.left+padding.right-current.left-current.right)/2;
+            const y=(padding.top+padding.bottom-current.top-current.bottom)/2;
+            const camera=this.map.cameraForBounds(bounds,{
+                padding:{left:x,right:x,top:y,bottom:y},
+                maxZoom:options.maxZoom??19,bearing:this.map.getBearing()
+            });
+            if(camera)this.map.easeTo({...camera,padding,easing:cameraEasing,duration:reduce?0:(options.duration??.55)*1000});
         }
         project(latlng){return this.map?.project([latlng[1],latlng[0]])||{x:0,y:0};}
         setData(id,data,sourceOptions={}){

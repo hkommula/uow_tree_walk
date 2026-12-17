@@ -55,7 +55,7 @@ try{
         await c.evaluate('pauseWalking();showHome();');await settle();
         console.log(`${width}px: real map touches dismiss popups and preserve view, selection, sheet, camera and walking state.`);
     }
-    await c.evaluate('document.getElementById("map-tools-toggle").click();document.querySelector(".map-attribution summary").focus()');
+    await c.evaluate('document.getElementById("map-tools-toggle").click();if(isSheetLayout())$("tools-layers-tab").click();document.querySelector(".map-attribution summary").focus()');
     assert.equal(await c.evaluate('document.querySelector(".map-attribution").open'),false);
     await c.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',text:'\r',unmodifiedText:'\r',windowsVirtualKeyCode:13});
     await c.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});

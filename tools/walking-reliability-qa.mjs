@@ -3,7 +3,7 @@ import {connectBrowser} from './cdp-client.mjs';
 
 const c=await connectBrowser();
 const {call,evaluate,waitFor}=c;
-const url='http://127.0.0.1:8765/';
+const url='http://127.0.0.1:8765/?testVisits=1';
 const click=id=>evaluate(`document.getElementById(${JSON.stringify(id)}).click()`);
 const ready=()=>waitFor('typeof walkingReady!=="undefined"&&walkingReady&&!!document.querySelector("#route-estimate .symbol-metric")',30000);
 const network=offline=>call('Network.emulateNetworkConditions',{offline,latency:0,downloadThroughput:-1,uploadThroughput:-1});
@@ -164,7 +164,8 @@ try{
         return sheetState==='peek'&&button.parentElement.id==='walk-header-actions'&&bounds.height>=44&&
             document.elementFromPoint(bounds.left+bounds.width/2,bounds.top+bounds.height/2)?.closest('#finish-walk')===button;
     })()`);
-    assert.ok((await styledButtons('#finish-walk')).every(button=>button.visibleLabel&&button.icon&&button.filled&&!button.primary&&button.touchTarget));
+    assert.equal(await evaluate('$("finish-walk").getAttribute("aria-label")'),'Finish walk');
+    assert.ok((await styledButtons('#finish-walk')).every(button=>button.icon&&button.filled&&!button.primary&&button.touchTarget));
     await click('finish-walk');
     assert.equal(await evaluate('document.getElementById("finish-walk-confirm").open'),true);
     assert.deepEqual((await styledButtons('#finish-walk-confirm button')).map(button=>[button.label,button.primary]),
@@ -206,7 +207,7 @@ try{
     await evaluate('toggleVisited(walk.target)');
     assert.ok(await evaluate('walk.status==="active"&&walkView==="walking"&&walk.target===null&&document.getElementById("walk-summary").hidden&&!document.getElementById("finish-walk").hidden'));
     await evaluate('pauseWalking()');
-    assert.equal(await evaluate('document.querySelector("#tools-walk-summary [data-summary-action]").textContent.trim()'),'Resume walk');
+    assert.equal(await evaluate('$("start-walk").textContent.trim()'),'Resume walk');
     await evaluate('startWalking()');
     await evaluate(`undoWalkAction(${skipped});toggleVisited(${skipped})`);
     assert.ok(await evaluate('walk.status==="complete"&&walkView==="summary"&&document.querySelector(".completion-stats strong").textContent==="2 / 2"'));
@@ -274,7 +275,7 @@ try{
     let acceptReset=false;
     c.on('Page.javascriptDialogOpening',()=>void call('Page.handleJavaScriptDialog',{accept:acceptReset}));
     await click('map-tools-toggle');
-    await evaluate('document.getElementById("tools-advanced").open=true');
+    await evaluate('if(isSheetLayout()){$("tools-layers-tab").click();$("layer-more").open=true}else $("tools-advanced").open=true');
     await click('clear-photo-cache');
     assert.equal(await evaluate('localStorage.getItem(WALK_KEY)'),savedWalk,'cancelling keeps the current walk');
     acceptReset=true;

@@ -8,6 +8,7 @@ const photoCache = prefix + 'photos';
 const urlFor = path => new URL(path, scope).href;
 const localShell = [
     'index.html', 'manifest.webmanifest', 'about.md', 'campus_paths.geojson', 'UOW_boundary.geojson',
+    'src/map-aerial.webp', 'src/map-light.webp', 'src/map-dark.webp',
     'src/trees.csv', 'src/trees_links.json', 'photos/optimized/manifest.json',
     ...['design-tokens', 'walk', 'tree-card', 'midnight', 'editorial', 'glass', 'tree-passport'].map(name => 'src/' + name + '.css'),
     ...['campus-scene', 'campus-scene-worker', 'campus-routing', 'location-tracker', 'map-label-layout', 'map-theme',

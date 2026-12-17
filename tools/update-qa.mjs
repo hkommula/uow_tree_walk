@@ -101,7 +101,7 @@ try {
         });
     };
     await configure(c);
-    await call('Page.navigate', {url: site});
+    await call('Page.navigate', {url: site+'?testVisits=1'});
     await ready();
     await waitFor('!!navigator.serviceWorker.controller', 60000);
     console.log('The legacy worker is controlling a cached Tree Walk.');

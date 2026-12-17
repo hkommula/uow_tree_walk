@@ -7,6 +7,7 @@ const settle=()=>evaluate('new Promise(resolve=>setTimeout(resolve,850))');
 try{
     const init=await call('Page.addScriptToEvaluateOnNewDocument',{source:`
         localStorage.clear();
+        navigator.geolocation.watchPosition=()=>123;
         localStorage.setItem('uowTreeWalkLocationEnabledV1','false');
     `});
     await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
@@ -30,7 +31,7 @@ try{
                 status:visible('nav-guidance')&&$('nav-guidance').textContent.includes('GPS off'),
                 exit:exit.width>=44&&exit.height>=44&&$('detail-back').contains(document.elementFromPoint(exit.x+exit.width/2,exit.y+exit.height/2)),
                 map:isSheetLayout()?panel.height<=innerHeight*.65+1:panel.width<innerWidth*.5,
-                details:visible('bv-'+walk.target)&&!!document.querySelector('.detail-sci').textContent&&image.height>0&&heart.top>=image.top,
+                details:visible('bv-'+walk.target)&&!!document.querySelector('.detail-sci').textContent&&image.height>0&&(isSheetLayout()?heart.bottom<=image.top:heart.top>=image.top),
                 compact:['walk-strip','finish-walk','walk-menu-toggle','detail-walk','detail-next','detail-previous','detail-mini-coords'].every(id=>!visible(id)),
                 fits:document.documentElement.scrollWidth<=innerWidth&&$('tree-navigation').scrollWidth<=$('tree-navigation').clientWidth+1&&document.querySelector('.detail-scroll').clientHeight>0
             };
@@ -50,7 +51,7 @@ try{
     await evaluate('setSheetState("peek")');
     await settle();
     assert.ok(await evaluate('$("nav-name").offsetWidth>0&&$("nav-name").textContent===targetTree().name&&$("walk-strip").hidden'));
-    await evaluate(`window.cardFix=(offset,accuracy,age)=>{
+    await evaluate(`locationTracker.start();window.cardFix=(offset,accuracy,age)=>{
         const target=targetTree();
         userLoc={lat:target.lat+offset,lng:target.lng,accuracy,timestamp:Date.now()-age};
         handleWalkingLocation(userLoc,false);
@@ -63,6 +64,9 @@ try{
         !$("nav-distance").offsetWidth&&!visitedStops.size&&$("arrival").hidden&&$("walk-strip").hidden`));
     await evaluate('cardFix(.0008,6,0)');
     assert.ok(await evaluate('!navigation.arrivalId&&$("nav-distance").offsetWidth>0&&!visitedStops.size'));
+    await click('bv-'+await evaluate('walk.target'));
+    assert.ok(await evaluate('!discoveries.size&&$("bv-"+walk.target).disabled'));
+    await evaluate('cardFix(0,5,0)');
     await click('bv-'+await evaluate('walk.target'));
     assert.ok(await evaluate('walk.status==="complete"&&discoveries.size===1&&walkView==="browse"'));
     await evaluate('selectWalkMode("single",false,[treeData[1]]);startWalking()');

@@ -13,6 +13,55 @@ function plantResourceMeta(label){
     if(/ALA/i.test(label))return {icon:'search',description:'Species data and occurrence records'};
     return {icon:'link-45deg',description:''};
 }
+// The manifest pairs a photograph with its full botanical poster.
+function setupGallery(tree){
+    const button=$('tree-gallery-image'),image=button?.querySelector('img');
+    const variants=mediaManifest[tree.img];
+    if(!image||!variants?.photo640||!variants['640'])return;
+    const photo={src:image.src,srcset:image.srcset};
+    const pager=document.createElement('div');
+    pager.className='gallery-pager';
+    pager.innerHTML='<span aria-hidden="true">1 / 2</span><input type="range" min="1" max="2" value="1" aria-label="Tree image"><i></i><i></i>';
+    button.after(pager);
+    const slider=pager.querySelector('input');
+    function display(page){
+        const poster=page===2;
+        slider.value=page;
+        slider.setAttribute('aria-valuetext',poster?'Poster, 2 of 2':'Photo, 1 of 2');
+        pager.firstChild.textContent=page+' / 2';
+        pager.classList.toggle('poster',poster);
+        button.classList.toggle('poster',poster);
+        image.srcset=poster?'':photo.srcset;
+        image.src=poster?variants['640']:photo.src;
+        image.alt=tree.name+(poster?' poster':'');
+    }
+    display(1);
+    slider.oninput=()=>display(slider.valueAsNumber);
+    button.onkeydown=event=>{
+        if(!isSheetLayout())return;
+        const page={Home:1,End:2,ArrowLeft:1,ArrowRight:2}[event.key];
+        if(page){event.preventDefault();display(page);}
+    };
+    let start=null,dragged=false;
+    button.onpointerdown=event=>{
+        if(!isSheetLayout()||event.button!==0)return;
+        dragged=false;
+        start=event.isPrimary?event:null;
+        if(start)button.setPointerCapture(event.pointerId);
+    };
+    button.onpointercancel=()=>{start=null;dragged=true;};
+    button.onpointerup=event=>{
+        if(!start||start.pointerId!==event.pointerId)return;
+        const dx=event.clientX-start.clientX,dy=event.clientY-start.clientY;
+        start=null;
+        dragged=Math.hypot(dx,dy)>8;
+        if(Math.abs(dx)>25&&Math.abs(dx)>Math.abs(dy))display(dx<0?2:1);
+    };
+    button.onclick=event=>{
+        if(!dragged||!event.detail)openLightbox();
+        dragged=false;
+    };
+}
 function treeGalleryHTML(tree){
     if(!tree.img)return '';
     const variants=mediaManifest[tree.img]||{};
@@ -44,17 +93,22 @@ async function shareTree(id){
         link.select();
     }
 }
-function updatePlantDisclosure(card){
-    const mobile=card.dataset.readerLayout!=='sidebar';
-    const disclosure=card.querySelector('.plant-learn-more');
-    disclosure.open=treeDetailTab==='resources';
+function updatePlantTabs(){
     for(const name of ['overview','resources']){
-        const selected=name===treeDetailTab, button=$(`plant-tab-${name}`), panel=$(`plant-${name}`);
-        button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;
-        panel.hidden=!mobile&&!selected;
-        if(mobile){panel.removeAttribute('role');panel.removeAttribute('aria-labelledby');panel.removeAttribute('tabindex');}
-        else{panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',button.id);panel.tabIndex=0;}
+        const selected=name===treeDetailTab,button=$('plant-tab-'+name);
+        button.setAttribute('aria-selected',String(selected));
+        button.tabIndex=selected?0:-1;
+        $('plant-'+name).hidden=!selected;
     }
+}
+// The navigation nodes are shared across trees. Return them before replacing a card.
+function restoreReaderControls(){
+    const nav=document.querySelector('.detail-nav');
+    const row=$('tree-navigation'),stepper=document.querySelector('.tree-stepper');
+    if(row.parentElement!==nav)nav.prepend(row);
+    if(stepper.parentElement!==nav)nav.append(stepper);
+    const favourite=$('tree-favourite');
+    if(favourite)document.querySelector('.passport-reader').append(favourite);
 }
 function syncPlantReaderLayout(){
     const card=document.querySelector('#detail-content-area .detail-card');
@@ -66,6 +120,18 @@ function syncPlantReaderLayout(){
     const focus=document.activeElement;
     const actions=card.querySelector('.detail-primary-actions'),footer=card.querySelector('.detail-footer');
     const walkButton=$('detail-walk'),share=$('detail-share'),visit=card.querySelector('.popup-btns');
+    restoreReaderControls();
+    const mobile=layout!=='sidebar';
+    if(mobile){
+        $('fold-reader').before($('tree-favourite'));
+        card.querySelector('.reader-metrics').prepend($('tree-navigation'));
+        card.querySelector('.reader-extras').append(document.querySelector('.tree-stepper'),share);
+    }else{
+        actions.append(share);
+        const slider=card.querySelector('.gallery-pager input');
+        if(slider?.value==='2'){slider.value='1';slider.oninput();}
+    }
+    $('plant-tab-resources').querySelector('span').textContent=mobile?'Resources':'Plant resources';
     card.dataset.readerLayout=layout;
     card.toggleAttribute('data-desktop-actions',desktopActions);
     share.hidden=layout==='sidebar'&&!desktopActions;
@@ -82,32 +148,23 @@ function syncPlantReaderLayout(){
         (layout==='inline'?card.querySelector('.detail-inline-actions'):footer).prepend(actions);
         actions.hidden=false;
     }
-    updatePlantDisclosure(card);
+    updatePlantTabs();
     if(!card.contains(focus))return;
     if(focus.getClientRects().length)focus.focus({preventScroll:true});
     else if(focus===share)visit.querySelector('button').focus({preventScroll:true});
-    else if(focus.closest('.plant-tabs,.plant-learn-more')){
-        const destination=layout==='sidebar'?$(`plant-tab-${treeDetailTab}`):card.querySelector('.plant-learn-more summary');
-        destination.focus({preventScroll:true});
-    }
-}
-function plantDisclosureToggled(disclosure){
-    if(!disclosure.isConnected||disclosure.closest('.detail-card').dataset.readerLayout==='sidebar')return;
-    treeDetailTab=disclosure.open?'resources':'overview';
-    saveWalk();
+    else if(focus.closest('.plant-tabs'))$('plant-tab-'+treeDetailTab).focus({preventScroll:true});
 }
 function selectPlantTab(tab,focus=false){
     if(!['overview','resources'].includes(tab))return;
     treeDetailTab=tab;
     const card=document.querySelector('#detail-content-area .detail-card');
     if(!card)return;
-    updatePlantDisclosure(card);
+    updatePlantTabs();
     // Keep the selected tab in view without scrolling the surrounding map/page.
-    const body=card.querySelector('.detail-scroll'),desktop=card.dataset.readerLayout==='sidebar';
-    const controls=card.querySelector(desktop?'.plant-tabs':'.plant-learn-more summary');
-    if(desktop||tab==='resources')body.scrollTop+=controls.getBoundingClientRect().top-body.getBoundingClientRect().top;
+    const body=card.querySelector('.detail-scroll'),controls=card.querySelector('.plant-tabs');
+    body.scrollTop+=controls.getBoundingClientRect().top-body.getBoundingClientRect().top;
     saveWalk();
-    if(focus)(desktop?$(`plant-tab-${tab}`):controls).focus({preventScroll:true});
+    if(focus)$('plant-tab-'+tab).focus({preventScroll:true});
     scheduleLayout();
 }
 function plantTabKeydown(event){
@@ -128,6 +185,7 @@ function handleTreeImageError(img,id,kind){
     if(!img.dataset.fallback&&fallback&&new URL(fallback,document.baseURI).href!==img.currentSrc){
         img.dataset.fallback='true';img.src=fallback;return;
     }
+    if(kind==='detail')img.closest('.tree-hero')?.querySelector('.gallery-pager')?.remove();
     img.onerror=null;const label=document.createElement('span');label.className='image-fallback';label.textContent=kind==='thumb'?'No photo':'Photo unavailable';img.replaceWith(label);
 }
 

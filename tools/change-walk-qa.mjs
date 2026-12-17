@@ -15,7 +15,7 @@ try{
     await c.call('Browser.setPermission',{permission:{name:'geolocation'},setting:'denied',origin:'http://127.0.0.1:8765'});
     const init=await c.call('Page.addScriptToEvaluateOnNewDocument',{source:'localStorage.clear()'});
     await c.call('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
-    await c.call('Page.navigate',{url:'http://127.0.0.1:8765/?change-walk-qa'});await c.waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready&&map.loaded()',30000);
+    await c.call('Page.navigate',{url:'http://127.0.0.1:8765/?testVisits=1&change-walk-qa'});await c.waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready&&map.loaded()',30000);
     await c.call('Page.removeScriptToEvaluateOnNewDocument',{identifier:init.identifier});
     await c.evaluate('toggleVisited(treeData.at(-1).id);document.getElementById("route-options").open=true');await settle();
     const visits=await c.evaluate('JSON.stringify([...discoveries])'),route=await c.evaluate('JSON.stringify(currentRoute.map(t=>t.key))');

@@ -18,10 +18,7 @@ body { color:var(--text-main); }
 .sheet-layout.sheet-dragging { transition:none; }
 .sheet-layout #map {
     inset-block:calc(var(--viewport-top,0px) - .0625rem) auto;
-    --map-sheet-height:var(--sheet-height);
-    block-size:calc(var(--viewport-height) - var(--map-sheet-height) + .0625rem);
 }
-.sheet-layout.map-inspector-open #map { --map-sheet-height:0px; }
 button,summary,a,input,select { -webkit-tap-highlight-color:transparent; }
 :is(button,a,input,select,summary,[tabindex]):focus-visible { outline:.15rem solid #ed0a00; outline-offset:.2rem; }
 button { transition:background-color .2s ease,color .2s ease,opacity .2s ease; }
@@ -149,7 +146,6 @@ select,input[type=search],input[type=number] { background:transparent; color:var
 .short-reading.tree-card-open .detail-nav { padding-block:0; margin-block-end:var(--space-1); }
 .short-reading.tree-card-open .detail-footer { padding-block:0; }
 .short-reading .plant-tabs { position:static; }
-.short-reading .plant-tabs button>span { display:none; }
 .short-reading .detail-nav #detail-back>span { display:none; }
 /* A single DOM label tracks the focused native marker; no extra map or GPS loop. */
 .tree-card-open .detail-mini-coords { color:var(--text-muted); }

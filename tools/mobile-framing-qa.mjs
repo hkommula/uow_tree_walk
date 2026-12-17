@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import {connectBrowser} from './cdp-client.mjs';
+
+const {call,evaluate,waitFor,errors,close}=await connectBrowser();
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const size=(width,height)=>call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
+const camera=()=>evaluate('[...map.getCenter().toArray(),map.getZoom(),map.getBearing(),...Object.values(map.getPadding()),map.getCanvas().height].map(v=>+v.toFixed(6))');
+async function drag(state,fraction){
+    const [x,y,end]=await evaluate('[innerWidth/2,uiPanel.getBoundingClientRect().top+12,innerHeight*(1-'+fraction+')+12]');
+    const touch=(type,top)=>call('Input.dispatchTouchEvent',{type,touchPoints:top?[{x,y:top}]:[]});
+    const before=await camera();
+    await touch('touchStart',y);
+    await touch('touchMove',(y+end)/2);
+    await touch('touchMove',end);
+    await wait(120);
+    assert.deepEqual(await camera(),before,'camera moved during drag');
+    await touch('touchEnd');
+    await wait(900);
+    assert.equal(await evaluate('sheetState'),state);
+    const expected=state==='half'?await evaluate('sheetHeights().half'):await evaluate('innerHeight')*fraction;
+    assert.ok(Math.abs(await evaluate('uiPanel.offsetHeight')-expected)<2);
+    if(state==='expanded')assert.deepEqual(await camera(),before);
+}
+try{
+    await size(320,568);
+    await call('Browser.setPermission',{permission:{name:'geolocation'},setting:'denied'});
+    const init=await call('Page.addScriptToEvaluateOnNewDocument',{source:'localStorage.clear()'});
+    await call('Page.navigate',{url:'http://127.0.0.1:8765/?mobile-framing'});
+    await call('Page.removeScriptToEvaluateOnNewDocument',{identifier:init.identifier});
+    await waitFor('walkingReady&&mapView.ready&&!map.isMoving()&&!locationTracker.isTracking()');
+    assert.ok(await evaluate('mapView.settings.basemap==="aerial"&&!mapView.settings.threeD'));
+    for(const [w,h] of [[320,568],[360,740],[390,844],[430,932],[640,360],[375,812]]){
+        await size(w,h);
+        await wait(750);
+        const result=await evaluate(`(()=>{
+            const rect=uiPanel.getBoundingClientRect();
+            const buttons=[...document.querySelectorAll('.map-controls button')].filter(b=>b.offsetWidth);
+            return {
+                overflow:uiPanel.scrollWidth-uiPanel.clientWidth,
+                start:$('start-walk').getBoundingClientRect().bottom,
+                controls:buttons.filter(b=>b.offsetHeight>=44&&b.offsetWidth>=44).map(b=>b.id),
+                hidden:treeData.filter(t=>{
+                    const p=map.project([t.lng,t.lat]);
+                    return p.x<8||p.x>innerWidth-8||p.y<8||p.y>rect.top-8;
+                }).length
+            };
+        })()`);
+        console.log(w,h,result);
+        assert.deepEqual(result.controls,['map-north','map-tools-toggle','gps-toggle']);
+        assert.equal(result.hidden,0);
+        assert.ok(result.overflow<=1);
+        if(w<h)assert.ok(result.start<=h+1);
+    }
+    await drag('peek',.18);
+    const collapsed=await camera();
+    await drag('half',.45);
+    const half=await camera();
+    assert.notDeepEqual(half,collapsed);
+    await drag('expanded',.85);
+    await drag('peek',.18);
+    assert.deepEqual(await camera(),collapsed);
+    await evaluate('$("map-tools-toggle").click()');
+    for(const tab of ['layers','walk','map']){
+        await evaluate('$("tools-'+tab+'-tab").click()');
+        await wait(200);
+        assert.ok(await evaluate('$("map-tools").scrollWidth<=$("map-tools").clientWidth+1'));
+        assert.deepEqual(await camera(),collapsed);
+    }
+    await evaluate('mapView.setBasemap("light");true');
+    await waitFor('mapView.ready&&mapView.settings.basemap==="light"');
+    assert.deepEqual(await camera(),collapsed);
+    await evaluate('closeUtility();showBrowser();activateTree(treeData[2].id);$("detail-walk").click();$("start-without-location").click()');
+    await wait(1200);
+    assert.ok(await evaluate('isTreeNavigation()&&sheetState==="half"&&$("tree-gallery-image").offsetHeight>0'));
+    await call('Browser.setPermission',{permission:{name:'geolocation'},setting:'granted'});
+    const fix=await evaluate('({latitude:targetTree().lat,longitude:targetTree().lng,accuracy:4})');
+    await call('Emulation.setGeolocationOverride',fix);
+    await evaluate('$("gps-toggle").click()');
+    await waitFor('navigation.follow&&navigation.lastFollow&&!map.isMoving()');
+    const watch=await evaluate('locationTracker.watchId');
+    const touch=(type,x)=>call('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y:150}]:[]});
+    await touch('touchStart',120);
+    await touch('touchMove',145);
+    await touch('touchMove',180);
+    await touch('touchEnd');
+    await waitFor('!navigation.follow&&!map.isMoving()');
+    await evaluate('$("gps-toggle").click()');
+    await waitFor('navigation.follow&&!map.isMoving()');
+    assert.equal(await evaluate('locationTracker.watchId'),watch);
+    const still=await camera();
+    await evaluate('navigation.lastFollow={...userLoc,timestamp:Date.now()-8000};userLoc={...userLoc,lng:userLoc.lng+.00001,timestamp:Date.now()};followLocation()');
+    await wait(850);
+    assert.deepEqual(await camera(),still,'small GPS drift should leave the camera still');
+    await evaluate('userLoc={...userLoc,lng:userLoc.lng+.0001,timestamp:Date.now(),speed:1};followLocation()');
+    await wait(950);
+    const moving=await camera();
+    assert.equal(moving[2],still[2]);
+    assert.ok(Math.abs(moving[3]-90)<2,'follow turns east with reliable movement');
+    assert.deepEqual(errors,[]);
+    console.log('Mobile framing passed');
+}finally{
+    await call('Emulation.clearGeolocationOverride');
+    await call('Browser.resetPermissions');
+    close();
+}

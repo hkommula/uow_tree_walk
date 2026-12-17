@@ -47,7 +47,7 @@ try{
         assert.deepEqual(await snapshot(),state,'reading round trip retains route, timing, target and visits');
         await c.evaluate('document.getElementById("walk-menu-toggle").click();');await checkPopup('walk-menu');
         await c.evaluate('closeUtility();document.getElementById("map-tools-toggle").click();');await checkPopup('map-tools');
-        await c.evaluate('document.getElementById("tools-advanced").open=true');await checkPopup('map-tools');
+        await c.evaluate('if(isSheetLayout()){$("tools-layers-tab").click();$("layer-more").open=true}else $("tools-advanced").open=true');await checkPopup('map-tools');
         assert.ok(await c.evaluate('!document.getElementById("map-tools").hidden&&document.getElementById("clear-photo-cache").getClientRects().length'));
         await c.evaluate('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));document.getElementById("map-tools-toggle").click();');await checkPopup('map-tools');
         await c.evaluate('closeUtility();');

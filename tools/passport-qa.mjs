@@ -22,7 +22,7 @@ try {
     await call('Browser.setPermission', {origin, permission: {name:'geolocation'}, setting:'denied'});
     await call('Network.enable');
     await call('Network.setBlockedURLs', {urls: ['https://*']});
-    await call('Page.navigate', {url: origin + '/?passport-test'});
+    await call('Page.navigate', {url: origin + '/?testVisits=1&passport-test'});
     await ready();
     await resize(390, 844);
     await evaluate('closeAboutModal(); showHome()');

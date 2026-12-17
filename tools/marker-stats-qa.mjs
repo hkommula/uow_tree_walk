@@ -12,7 +12,7 @@ const expectedStyle=['rgba(20, 38, 56, 0.85)','1px solid rgb(160, 78, 80)','8px'
 try{
     const init=await c.call('Page.addScriptToEvaluateOnNewDocument',{source:'localStorage.clear()'});
     await c.call('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
-    await c.call('Page.navigate',{url:'http://127.0.0.1:8765/?marker-stats-qa'});await c.waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready&&map.loaded()',30000);
+    await c.call('Page.navigate',{url:'http://127.0.0.1:8765/?testVisits=1&marker-stats-qa'});await c.waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready&&map.loaded()',30000);
     await c.call('Page.removeScriptToEvaluateOnNewDocument',{identifier:init.identifier});
     await c.evaluate('selectWalkMode("full",false);showBrowser();activateTree(currentRoute[2].id)');
     const snapshot=await c.evaluate('JSON.stringify({route:currentRoute.map(t=>t.key),target:walk.target,visited:[...visitedStops]})');

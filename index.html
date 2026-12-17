@@ -303,7 +303,7 @@
                     </div>
                     <nav class="browser-navigation ui-tabs" aria-label="Tree Walk views">
                         <button id="close-browser" class="symbol-action" aria-current="page"><span>Guided Walk</span></button>
-                        <button id="browser-trees-tab" class="symbol-action"><span>Explore Trees</span></button>
+                        <button id="browser-trees-tab" class="symbol-action"><i class="bi bi-compass home-mobile" aria-hidden="true"></i><span>Explore<span class="explore-suffix"> Trees</span></span></button>
                     </nav>
                 </header>
             </div>
@@ -358,6 +358,8 @@
             <div class="detail-nav">
                 <div id="tree-navigation" hidden></div>
                 <button class="back-btn symbol-action" id="detail-back" onclick="returnFromTreeDetails()" aria-label="Back to Tour List" title="Back to Tour List"><i class="bi bi-arrow-left" aria-hidden="true"></i><span>Trees</span></button>
+                <strong class="mobile-reader-title">Tree details</strong>
+                <button id="fold-reader" type="button" class="text-btn" aria-label="Collapse tree details" title="Collapse tree details" onclick="setSheetState('peek')"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                 <span id="detail-mini-coords" class="detail-mini-coords"></span>
                 <div class="tree-stepper" role="group" aria-label="Explore trees">
                     <button id="detail-previous" class="text-btn symbol-action" type="button" onclick="adjacentTree(-1)" aria-label="Previous tree" title="Previous tree"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
@@ -377,11 +379,11 @@
 </aside>
 <div class="map-controls">
     <button id="map-north" class="icon-btn map-compass" aria-label="Reset map to north" title="Reset map to north"><i class="bi bi-caret-up-fill" aria-hidden="true"></i><span aria-hidden="true">N</span></button>
+    <button id="map-tools-toggle" class="icon-btn" aria-label="Map tools" aria-controls="map-tools" aria-expanded="false"><i class="bi bi-layers"></i></button>
     <button id="gps-toggle" class="icon-btn" title="Track my location" aria-pressed="false">
         <span class="gps-status-light" aria-hidden="true"></span>
         <i class="bi bi-crosshair"></i>
     </button>
-    <button id="map-tools-toggle" class="icon-btn" aria-label="Map tools" aria-controls="map-tools" aria-expanded="false"><i class="bi bi-layers"></i></button>
     <button id="recenter-location" class="icon-btn" hidden aria-label="Recentre on my location"><i class="bi bi-bullseye" aria-hidden="true"></i></button>
     <button id="resume-follow" class="walk-btn follow-btn symbol-action symbol-only" hidden aria-label="Resume following my location" title="Resume follow"><i class="bi bi-cursor-fill" aria-hidden="true"></i></button>
     <div class="map-zoom-group" role="group" aria-label="Map zoom"><button id="map-zoom-in" class="icon-btn" aria-label="Zoom in"><i class="bi bi-plus-lg" aria-hidden="true"></i></button><button id="map-zoom-out" class="icon-btn" aria-label="Zoom out"><i class="bi bi-dash-lg" aria-hidden="true"></i></button></div>
@@ -394,16 +396,25 @@
             <button class="settings-btn" type="button" data-close-popover aria-label="Close map tools"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
     </div>
+    <div id="tools-tabs" role="tablist" aria-label="Map tools" hidden>
+        <button id="tools-map-tab" role="tab" aria-controls="tools-map"><i class="bi bi-map" aria-hidden="true"></i>Map</button>
+        <button id="tools-layers-tab" role="tab" aria-controls="tools-layers"><i class="bi bi-layers" aria-hidden="true"></i>Layers</button>
+        <button id="tools-walk-tab" role="tab" aria-controls="tools-walk-summary"><i class="lucide-icon lucide-footprints" aria-hidden="true"></i>Walk</button>
+    </div>
+    <section id="tools-layers" aria-labelledby="tools-layers-tab" hidden>
+        <label class="custom-row"><span><i class="bi bi-crosshair" aria-hidden="true"></i> Location</span><input id="location-layer" type="checkbox"></label>
+        <details id="layer-more"><summary>More options</summary></details>
+    </section>
     <section id="tools-walk-summary" aria-label="Your walk"></section>
-    <section class="map-layer-settings" aria-labelledby="map-layers-heading">
+    <section id="tools-map" class="map-layer-settings" aria-labelledby="map-layers-heading">
         <h3 id="map-layers-heading" class="sr-only">Map layers</h3>
         <div class="quick-map-controls">
             <div class="tools-basemap-setting">
                 <span id="basemap-label" class="tools-section-label">Map appearance</span>
                 <div id="basemap" class="segmented-control ui-tabs" role="radiogroup" aria-labelledby="basemap-label">
+                    <label title="Aerial imagery"><input type="radio" name="basemap" value="aerial" aria-label="Aerial imagery" checked><span><i class="bi bi-layers segment-icon" aria-hidden="true"></i><span class="segment-text">Aerial</span></span></label>
                     <label title="UOW Midnight Explorer"><input type="radio" name="basemap" value="dark" aria-label="Dark: UOW Midnight Explorer"><span><i class="bi bi-moon segment-icon" aria-hidden="true"></i><span class="segment-text">Dark</span></span></label>
                     <label title="Outdoor light map"><input type="radio" name="basemap" value="light" aria-label="Light: Outdoor map"><span><i class="bi bi-sun segment-icon" aria-hidden="true"></i><span class="segment-text">Light</span></span></label>
-                    <label title="Aerial imagery"><input type="radio" name="basemap" value="aerial" aria-label="Aerial imagery" checked><span><i class="bi bi-layers segment-icon" aria-hidden="true"></i><span class="segment-text">Aerial</span></span></label>
                 </div>
             </div>
             <div id="tools-perspective-slot"></div>
@@ -614,19 +625,14 @@ function sheetHeights() {
     const h=window.visualViewport?.height||window.innerHeight;
     const panelStyle=getComputedStyle(uiPanel);
     const safe=parseFloat(panelStyle.paddingBottom)||0;
-    const minTarget=parseFloat(panelStyle.getPropertyValue('--target-min'))||44;
-    const sheetMaximum=h*parseFloat(panelStyle.getPropertyValue('--sheet-expanded'));
-    const direct=document.body.classList.contains('tree-navigating');
-    const defaultHeight=h*(direct&&h>=600?.47:parseFloat(panelStyle.getPropertyValue('--sheet-default')));
-    const headerHeight=direct?Math.max(86,document.querySelector('.detail-nav').offsetHeight+12):panelHeader.offsetHeight;
-    const peek=Math.min(sheetMaximum,Math.max(minTarget,dragHandleContainer.offsetHeight+headerHeight)+safe);
-    let expanded=sheetMaximum;
-    const bodyStyle=getComputedStyle(document.querySelector('.panel-body'));
-    if(typeof walkView!=='undefined'&&walkView==='summary'){
-        const content=peek+document.getElementById('walk-summary').scrollHeight+parseFloat(bodyStyle.paddingTop)+parseFloat(bodyStyle.paddingBottom);
-        expanded=Math.min(expanded,Math.max(peek,content));
-    }
-    return {peek,half:Math.min(expanded,Math.max(peek,defaultHeight)),expanded};
+    const fraction=name=>h*parseFloat(panelStyle.getPropertyValue('--sheet-'+name));
+    const expanded=fraction('expanded');
+    // Leave distinct drag stops even when enlarged directions need scrolling.
+    const guidance=dragHandleContainer.offsetHeight+panelHeader.scrollHeight+safe;
+    const peek=Math.min(fraction('default')*.8,Math.max(fraction('peek'),guidance));
+    const half=uiPanel.hasAttribute('data-compact-home')?
+        Math.min(fraction('default'),Math.max(peek+44,13.75*parseFloat(getComputedStyle(document.documentElement).fontSize)+safe)):fraction('default');
+    return {peek,half,expanded};
 }
 function getSheetPeekHeight() { return sheetHeights().peek; }
 function setSheetHeight(height){
@@ -634,16 +640,29 @@ function setSheetHeight(height){
     if(document.body.style.getPropertyValue('--sheet-height')!==value)document.body.style.setProperty('--sheet-height',value);
 }
 function setSheetState(state, sync = true) {
+    const mobile=isSheetLayout();
+    const home=mobile&&document.body.dataset.walkView==='home';
+    const homeChanged=uiPanel.hasAttribute('data-compact-home')!==home;
+    uiPanel.toggleAttribute('data-compact-home',home);
+    if(mobile&&(state!==sheetState||homeChanged))prepareSheetCamera(state);
     sheetState = state;
     if(isSheetLayout()&&typeof walkView!=='undefined'&&walkView==='walking')walkingDetailsOpen=state!=='peek'&&!walk.returning&&!!targetTree();
     uiPanel.dataset.sheetState = state;
-    uiPanel.classList.toggle('sheet-hidden',state === 'peek' && isSheetLayout()&&!isTreeNavigation());
+    uiPanel.classList.toggle('sheet-hidden',state === 'peek' && isSheetLayout()&&walkView==='walking'&&!isTreeNavigation());
     dragHandleContainer.setAttribute('aria-expanded',String(state !== 'peek'));
     dragHandleContainer.setAttribute('aria-label',`Tree panel: ${state}. Activate to resize; use arrow keys for size.`);
     if(typeof syncCardHeader==='function')syncCardHeader();
+    if(mobile&&state==='half'&&document.body.classList.contains('tree-card-open')){
+        const scroll=detailContentArea.querySelector('.detail-scroll');
+        if(scroll)scroll.scrollTop=0;
+    }
     setSheetHeight(isSheetLayout()?sheetHeights()[state]:null);
     if(typeof walkView !== 'undefined' && walkView==='walking')updateNavigationAction();
-    if(state==='peek'&&document.querySelector('.panel-body').contains(document.activeElement))dragHandleContainer.focus({preventScroll:true});
+    if(state==='peek'){
+        const body=document.querySelector('.panel-body');
+        if(walkView==='home')body.scrollTop=0;
+        if(body.contains(document.activeElement))dragHandleContainer.focus({preventScroll:true});
+    }
     if(sync){if(typeof scheduleLayout==='function')scheduleLayout();if(typeof saveWalk==='function')saveWalk();}
 }
 function hideMobileSheet() { if(isSheetLayout()) setSheetState('peek'); }
@@ -711,7 +730,7 @@ function getMapLabelObstacles(){
 }
 map?.setMaxBounds(getCampusBounds());
 mapView.boundaryReady?.then(()=>{if(mapView.boundary)map?.setMaxBounds(getCampusBounds());});
-function getMapPadding(){
+function getMapPadding(inspect=false){
     const style=getComputedStyle(document.documentElement),rem=parseFloat(style.fontSize),v=window.visualViewport;
     const viewport=document.getElementById('map').getBoundingClientRect(),w=viewport.width,h=viewport.height;
     const safe=side=>parseFloat(style.getPropertyValue(`--safe-${side}`))||0;
@@ -722,7 +741,11 @@ function getMapPadding(){
         bottom:Math.max(rem,viewport.bottom-visibleTop-(v?.height||h)+safe('bottom')),
         left:Math.max(rem,visibleLeft+safe('left')-viewport.left)
     };
-    const inspector=document.getElementById('map-tools'),overlay=inspector.hidden?uiPanel:inspector;
+    const inspector=document.getElementById('map-tools'),overlay=inspector.hidden||isSheetLayout()&&!inspect?uiPanel:inspector;
+    if(isSheetLayout()&&overlay===uiPanel){
+        const height=sheetHeights()[sheetState==='expanded'?'half':sheetState];
+        padding.bottom=Math.max(padding.bottom,viewport.bottom-visibleTop-(v?.height||h)+height+rem);
+    }
     if((overlay===inspector||!isSheetLayout())&&getComputedStyle(overlay).visibility!=='hidden'){
         const r=overlay.getBoundingClientRect();
         const bottomPanel=overlay===inspector&&inspector.dataset.placement!=='side';
@@ -735,15 +758,72 @@ function getMapPadding(){
         const total=padding[a]+padding[b],limit=Math.max(0,size-1);
         if(total>limit){padding[a]*=limit/total;padding[b]*=limit/total;}
     }
-    const buttons=[...document.querySelectorAll('.map-controls button,#app-status')].filter(el=>el.getClientRects().length);
-    const menu=document.getElementById('walk-menu');if(!menu.hidden)buttons.push(menu);
+    const buttons=[...document.querySelectorAll('.map-controls button')].filter(el=>el.getClientRects().length);
+    const menu=document.getElementById('walk-menu');if(!menu.hidden&&!isSheetLayout())buttons.push(menu);
     const obstacles=buttons.map(el=>{const r=el.getBoundingClientRect();return {left:r.left-viewport.left,right:r.right-viewport.left,top:r.top-viewport.top,bottom:r.bottom-viewport.top};});
     const free=CampusMap.unobstructedViewport({left:padding.left,right:w-padding.right,top:padding.top,bottom:h-padding.bottom},obstacles,rem*.5);
     if(free)Object.assign(padding,{left:free.left,right:w-free.right,top:free.top,bottom:h-free.bottom});
     return Object.fromEntries(Object.entries(padding).map(([key,value])=>[key,Math.round(value)]));
 }
-function flyToVisible(latlng,zoom,options={}){mapView.focus(latlng,zoom??mapView.getZoom(),getMapPadding(),options);}
-function fitHomeView(options={}){mapView.fitBounds(getWalkBounds(),getMapPadding(),options);}
+// The sheet overlays one fixed canvas. Only committed snaps own camera padding.
+const framing={mode:'overview',previous:null,settling:false,pending:null,revision:0,resized:false};
+function prepareSheetCamera(state){
+    if(!map)return;
+    if(sheetState==='peek'&&state!=='peek'&&!map.isMoving()){
+        framing.previous={center:map.getCenter(),zoom:map.getZoom(),bearing:map.getBearing(),mode:framing.mode};
+    }
+    framing.settling=true;
+    const revision=++framing.revision;
+    requestAnimationFrame(async()=>{
+        const motion=document.body.getAnimations().find(a=>a.transitionProperty==='--sheet-height');
+        if(motion)await motion.finished.catch(()=>{});
+        // An exact drag landing has no transition. Let the toolbar switch
+        // back from its horizontal expanded layout before measuring it.
+        else await new Promise(requestAnimationFrame);
+        if(revision!==framing.revision)return;
+        framing.settling=false;
+        if(!isSheetLayout()||isDragging||state==='expanded')return;
+        const pending=framing.pending;
+        framing.pending=null;
+        framing.resized=false;
+        const previous=framing.previous;
+        if(state==='peek')framing.previous=null;
+        if(pending){pending();return;}
+        if(navigation.follow&&WalkNavigation.reliable(userLoc)){
+            followLocation(true,false,{flight:false});return;
+        }
+        if(state==='peek'&&previous){
+            framing.mode=previous.mode;
+            mapView.focus([previous.center.lat,previous.center.lng],previous.zoom,getMapPadding(),
+                {bearing:previous.bearing,flight:false,duration:.35});
+        }else if(state==='half'&&walkView==='walking'&&targetTree()&&framing.mode!=='free'){
+            const tree=targetTree();
+            flyToVisible([tree.lat,tree.lng],map.getZoom(),{flight:false,duration:.35,keepFollow:true});
+        }else if(framing.mode==='overview'){
+            fitHomeView({maxZoom:18,duration:.35});
+        }else{
+            const center=map.getCenter();
+            mapView.focus([center.lat,center.lng],map.getZoom(),getMapPadding(),{flight:false,duration:.35});
+        }
+    });
+}
+function flyToVisible(latlng,zoom,options={}){
+    if(isSheetLayout()&&(framing.settling||sheetState==='expanded'&&!options.inspect)){
+        framing.pending=()=>flyToVisible(latlng,zoom,options);
+        return;
+    }
+    if(!options.follow&&!options.keepFollow&&isSheetLayout())navigation.follow=false;
+    framing.mode=options.follow?'follow':'tree';
+    mapView.focus(latlng,zoom??mapView.getZoom(),getMapPadding(),options);
+}
+function fitHomeView(options={}){
+    if(isSheetLayout()&&(framing.settling||sheetState==='expanded'&&!options.inspect)){
+        framing.pending=()=>fitHomeView(options);
+        return;
+    }
+    framing.mode='overview';
+    mapView.fitBounds(getWalkBounds(),getMapPadding(options.inspect),options);
+}
 function recenterVisibleMap(options={}){if(activeTree)flyToVisible([activeTree.lat,activeTree.lng],mapView.getZoom(),options);else fitHomeView(options);}
 function mobileHomeOverview(){
     return isSheetLayout()&&walkView==='home'&&walk.status!=='active';
@@ -957,7 +1037,8 @@ function getDetailsHTML(tree){
             <span id="reader-stamp" hidden></span>
             <button id="tree-favourite" type="button" aria-label="Favourite ${escapeHTML(tree.name)}" onclick="TreePassport.toggleFavourite(${tree.id})"></button>
         </div>
-        <div class="detail-head"><div class="tree-names"><h2 class="detail-title">${escapeHTML(tree.name)}</h2><p class="detail-botany"><em class="detail-sci">${escapeHTML(tree.scientific)}</em><span class="detail-family-inline"> <span aria-hidden="true">·</span> Family: ${escapeHTML(tree.family)}</span></p></div>${idx>=0?`<span class="detail-badge">Stop ${idx+1}</span>`:''}</div></div>
+        <div class="detail-head"><div class="tree-names"><h2 class="detail-title">${escapeHTML(tree.name)}</h2><p class="detail-botany"><em class="detail-sci">${escapeHTML(tree.scientific)}</em><span class="detail-family-inline"> <span aria-hidden="true">·</span> ${escapeHTML(tree.family)}</span></p></div>${idx>=0?`<span class="detail-badge">Stop ${idx+1}</span>`:''}</div></div>
+        <div class="reader-metrics"><span id="visit-distance"></span></div>
         <div class="plant-tabs ui-tabs" role="tablist" aria-label="Plant information">
             <button type="button" id="plant-tab-overview" role="tab" aria-label="Overview" title="Overview" aria-selected="${treeDetailTab==='overview'}" aria-controls="plant-overview" tabindex="${treeDetailTab==='overview'?0:-1}" onclick="selectPlantTab('overview')" onkeydown="plantTabKeydown(event)">${actionHTML('book','Overview')}</button>
             <button type="button" id="plant-tab-resources" role="tab" aria-label="Plant resources" title="Plant resources" aria-selected="${treeDetailTab==='resources'}" aria-controls="plant-resources" tabindex="${treeDetailTab==='resources'?0:-1}" onclick="selectPlantTab('resources')" onkeydown="plantTabKeydown(event)">${actionHTML('link-45deg','Plant resources')}</button>
@@ -968,10 +1049,10 @@ function getDetailsHTML(tree){
             <div class="detail-walk-slot"><button class="walk-btn symbol-action detail-walk ui-row" id="detail-walk" data-detour="${detour}" type="button" onclick="walkToTree(${tree.id})" aria-label="${walkLabel}">${actionHTML('footprints')}<span class="detail-sidebar-label">${walkLabel}</span><span class="detail-sheet-label">${detour?'Detour to tree':'Walk to tree'}</span><span class="detail-action-short">${detour?'Detour':'Walk'}</span></button></div>
             <button class="text-btn symbol-action ui-row" id="detail-undo-skip" type="button" onclick="undoWalkAction(${tree.id})" ${walk.skipped.has(tree.id)?'':'hidden'}>${actionHTML('arrow-counterclockwise','Undo skip')}</button>
         </section>
-        <div class="detail-inline-actions"></div><details class="plant-learn-more" ontoggle="plantDisclosureToggled(this)"><summary>${actionHTML('link-45deg','Learn more')}<i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+
             <section id="plant-resources" class="plant-tab-panel" role="tabpanel" aria-labelledby="plant-tab-resources" tabindex="0" ${treeDetailTab==='resources'?'':'hidden'}>${getMoreInfoHTML(tree,`https://bie.ala.org.au/search?q=${encodeURIComponent(tree.scientific)}`)}</section>
-        </details></div>
-        <div class="detail-actions detail-footer"><div class="detail-primary-actions" hidden><button id="detail-share" class="text-btn symbol-action detail-share" type="button" onclick="shareTree(${tree.id})" aria-label="Share this tree" hidden>${actionHTML('box-arrow-up','Share')}</button></div><div class="popup-btns"><button class="pb pb-visit" id="bv-${tree.id}">Mark as Visited</button></div></div></article>`;
+        <div class="reader-extras"></div><div class="detail-inline-actions"></div></div>
+        <div class="detail-actions detail-footer"><div class="detail-primary-actions" hidden><button id="detail-share" class="text-btn symbol-action detail-share" type="button" onclick="shareTree(${tree.id})" aria-label="Share this tree" hidden>${actionHTML('box-arrow-up','Share')}</button></div><div class="popup-btns"><button class="pb pb-visit" id="bv-${tree.id}" disabled>Mark as Visited</button></div></div></article>`;
 }
 
 function buildMapMarkers(){mapView.setTrees(treeData);treeData.forEach(tree=>updateMarkerStyle(tree.id));}
@@ -1114,10 +1195,21 @@ function updateDetailVisitButton(id) {
     }
     const isVisited = treeWasVisited(id);
     btn.className = isVisited ? 'pb pb-unvisit symbol-action' : 'pb pb-visit symbol-action';
+    const {allowed,reason,distance}=visitPermission(id);
+    const hint=isVisited?'':reason;
+    btn.disabled=!isVisited&&!allowed;
+    btn.toggleAttribute('data-outside',btn.disabled&&Number.isFinite(distance));
+    const proximity=document.getElementById('visit-distance');
+    if(proximity){
+        proximity.hidden=!Number.isFinite(distance);
+        if(!proximity.hidden)setContent('visit-distance',actionHTML('cursor',Math.ceil(distance)+' m away'));
+        proximity.title='Straight-line distance from your GPS location';
+    }
     const icon=isVisited?'arrow-counterclockwise':'check2-circle';
-    btn.innerHTML = `${actionHTML(icon)}<span>${isVisited?'Undo visit':'Mark visited'}</span><span class="detail-action-short">${isVisited?'Undo':'Visit'}</span>`;
-    btn.setAttribute('aria-label',isVisited?'Undo visit':'Mark visited');
-    btn.title=isVisited?'Mark this tree unvisited':'Mark this tree visited';
+    setContent(btn.id,`${actionHTML(icon)}<span>${isVisited?'Undo visit':'Mark visited'}</span><span class="detail-action-short">${isVisited?'Undo':'Visit'}</span>${hint?'<small>'+hint+'</small>':''}`);
+    const label=isVisited?'Undo visit':'Mark visited'+(hint?'. '+hint:'');
+    btn.setAttribute('aria-label',label);
+    btn.title=btn.disabled?label+'. Requires accurate GPS within 30 m of this tree.':label;
 }
 
 function renderSidebar() { renderTreeCards(); updateProgress(); }
@@ -1162,7 +1254,9 @@ function activateTree(id, options = {}) {
     const tree = activeTree;
     if (tree) {
         updateDetailMiniCoords(tree);
+        restoreReaderControls();
         detailContentArea.innerHTML = getDetailsHTML(tree);
+        setupGallery(tree);
         syncPlantReaderLayout();
         updateTreeStepper();
         
@@ -1178,7 +1272,9 @@ function activateTree(id, options = {}) {
         
         updateDetailVisitButton(id);
         if(!options.passive){
-            const heading=detailContentArea.querySelector('h2');heading?.setAttribute('tabindex','-1');heading?.focus({preventScroll:true});
+            const heading=detailContentArea.querySelector('h2');
+            heading?.setAttribute('tabindex','-1');
+            (isSheetLayout()?document.getElementById('detail-back'):heading)?.focus({preventScroll:true});
             document.querySelector('.detail-scroll').scrollTop=0;
             if(!options.keepSheet)fitDetailSheetToContent();
         }
@@ -1253,6 +1349,7 @@ locationTracker = new LocationTracker({
     },
     button: gpsButton,
     onUserToggle: saveLocationPreference,
+    onLocate:()=>isSheetLayout()&&resumeMobileLocation(),
     minFixInterval: 850,
     highAccuracy: true,
     timeout: 15000,
@@ -1300,7 +1397,7 @@ syncWelcomeMotion();
 
 document.getElementById('home-view').addEventListener('click', () => {
     pauseFollow();
-    fitHomeView({animate: motionOK(), duration: 0.4, maxZoom: 18});
+    fitHomeView({animate: motionOK(), duration: 0.4, maxZoom: 18, inspect:true});
 });
 
 </script>

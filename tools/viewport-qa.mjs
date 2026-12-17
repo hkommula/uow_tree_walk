@@ -5,6 +5,10 @@ import {connectBrowser} from './cdp-client.mjs';
 const c=await connectBrowser();
 const settle=()=>c.evaluate('new Promise(r=>setTimeout(r,1000))');
 const assertCentre=async label=>{
+    if(await c.evaluate('isSheetLayout()&&!$("map-tools").hidden')){
+        assert.ok(await c.evaluate('Math.abs($("map-tools").getBoundingClientRect().bottom-visualViewport.height-visualViewport.offsetTop)<1'));
+        return;
+    }
     await c.waitFor(`(()=>{const actual=map.getPadding(),wanted=getMapPadding();return Object.keys(wanted).every(side=>Math.abs(actual[side]-wanted[side])<1);})()`,3000);
     const state=await c.evaluate(`(()=>{const p=getMapPadding(),canvas=map.getCanvas(),point=map.project(map.getCenter());return {actual:[point.x,point.y],expected:[(p.left+canvas.clientWidth-p.right)/2,(p.top+canvas.clientHeight-p.bottom)/2],padding:map.getPadding(),wanted:p}})()`);
     assert.ok(Math.hypot(state.actual[0]-state.expected[0],state.actual[1]-state.expected[1])<1,`${label}: ${JSON.stringify(state)}`);
@@ -14,14 +18,14 @@ const assertCentre=async label=>{
         // Fitting every tree can place a geographic name over the centre.
         // The native canvas must be directly under it, free of controls or panels.
         const element=document.elementsFromPoint(rect.left+p.x,rect.top+p.y)
-            .find(el=>!mobileHomeOverview()||!el.closest('.tree-focus-label'));
+            .find(el=>!el.closest('.tree-focus-label'));
         return element===canvas?null:element?.outerHTML.slice(0,180)||'outside viewport';
     })()`);
     assert.equal(obstruction,null,`${label}: centre must be unobstructed canvas`);
     const sheet=await c.evaluate(`(()=>{
         const tools=document.getElementById('map-tools'),panel=!tools.hidden?tools:uiPanel;
         return {limited:isSheetLayout()&&(panel===uiPanel||tools.dataset.placement==='bottom'),height:panel.getBoundingClientRect().height,
-            viewport:visualViewport.height,limit:panel===uiPanel ? .65 : .5};
+            viewport:visualViewport.height,limit:.85};
     })()`);
     if(sheet.limited)assert.ok(sheet.height<=sheet.viewport*sheet.limit+1,`${label}: mobile panel exceeds its height limit`);
 };
@@ -50,37 +54,41 @@ try{
     // Locate waits for sheet motion. Capture the baseline after its camera move.
     await c.waitFor('!map.isMoving()&&getDistance(map.getCenter().lat,map.getCenter().lng,activeTree.lat,activeTree.lng)<1');
     const initialSplit=await split();
-    assert.ok(Math.abs(initialSplit.sheet-initialSplit.viewport*.55)<1&&Math.abs(initialSplit.map-initialSplit.viewport*.45)<=1.1);
-    assert.ok(initialSplit.safe>=34&&Math.abs(initialSplit.bottom)<1&&Math.abs(initialSplit.seam)<1);
+    assert.ok(Math.abs(initialSplit.sheet-initialSplit.viewport*.45)<1&&Math.abs(initialSplit.map-initialSplit.viewport)<=2.1);
+    assert.ok(initialSplit.safe>=34&&Math.abs(initialSplit.bottom)<1&&Math.abs(initialSplit.seam-initialSplit.sheet)<=1.1);
     assert.ok(await c.evaluate('getMapPadding().top>=44'),'camera respects the top safe area');
     const grip=await c.evaluate(`(()=>{const r=dragHandleContainer.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()`);
     await c.call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[grip]});
-    let priorMapHeight=initialSplit.map;
-    for(const offset of [24,48,80]){
+    let priorSheetHeight=initialSplit.sheet;
+    for(const offset of [32,120,290]){
         await c.call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:grip.x,y:grip.y-offset}]});
-        await c.waitFor(`map.getCanvas().clientHeight<${priorMapHeight-10}`);
+        await c.waitFor(`uiPanel.offsetHeight>${priorSheetHeight+10}`);
         const view=await split();
-        assert.ok(view.dragging&&Math.abs(view.seam)<1&&Math.abs(view.map-view.canvas)<=1.1&&view.offset<1,JSON.stringify(view));
-        assert.deepEqual(view.mapCentre,initialSplit.mapCentre,'live resize keeps the geographic camera');
+        assert.ok(view.dragging&&view.map===initialSplit.map&&Math.abs(view.map-view.canvas)<=1.1&&view.offset<1,JSON.stringify(view));
+        assert.deepEqual(view.mapCentre,initialSplit.mapCentre,'dragging keeps the geographic camera');
         assert.equal(view.zoom,initialSplit.zoom);assert.equal(view.tree,initialSplit.tree);
-        priorMapHeight=view.map;
+        priorSheetHeight=view.sheet;
     }
     await c.call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await settle();
     const snapped=await split();
-    assert.ok(!snapped.dragging&&Math.abs(snapped.sheet-snapped.viewport*.65)<1&&Math.abs(snapped.seam)<1&&snapped.offset<1);
+    assert.ok(!snapped.dragging&&Math.abs(snapped.sheet-snapped.viewport*.85)<1&&snapped.map===initialSplit.map&&snapped.offset<1);
     await c.call('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,bottom:0,left:0,right:0}});
     await c.call('Emulation.setTouchEmulationEnabled',{enabled:false});
-    console.log('55/45 default, safe-area seam, live touch resize and selected camera passed.');
+    console.log('45% default, safe areas, fixed canvas through expansion and selected camera passed.');
     for(const [width,height]of [[320,640],[375,812],[390,844],[430,932],[640,360],[768,1024],[1440,960]]){
         await c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<900});
         await c.evaluate('closeUtility();showHome()');await settle();await assertCentre(`${width}: home`);
         const focus=await c.evaluate('map.getCenter().toArray()');
+        const before=await c.evaluate('[map.getPadding(),map.getZoom(),map.getBearing()]');
         await c.evaluate('document.getElementById("map-tools-toggle").click()');await settle();await assertCentre(`${width}: inspector`);
+        if(width<768)assert.deepEqual(await c.evaluate('[map.getPadding(),map.getZoom(),map.getBearing()]'),before);
         assert.deepEqual(await c.evaluate('map.getCenter().toArray()'),focus,'opening preserves geographic view');
         assert.ok(await c.evaluate(`(()=>{
-            document.getElementById('tools-advanced').open=true;
+            if(isSheetLayout())$('tools-layers-tab').click();
+            const disclosure=$(isSheetLayout()?'layer-more':'tools-advanced');
+            disclosure.open=true;
             const field=document.getElementById('clear-photo-cache').getBoundingClientRect();
-            document.getElementById('tools-advanced').open=false;
+            disclosure.open=false;
             return field.height>=44&&field.width>=44;
         })()`),'the cache action retains its touch target');
         if(width===1440)assert.ok(await c.evaluate('map.getPadding().right>map.getPadding().left'),'desktop inspector reserves the right side');

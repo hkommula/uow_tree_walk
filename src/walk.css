@@ -16,8 +16,9 @@
     --card-bg-hover:#223241;
     --accent-green:#53c784;
     --viewport-height:100dvh;
-    --sheet-default:.55;
-    --sheet-expanded:.65;
+    --sheet-peek:.18;
+    --sheet-default:.45;
+    --sheet-expanded:.85;
     --sheet-height:calc(var(--viewport-height) * var(--sheet-default));
     --nav-height:0px;
     --map-tools-height:10rem;
@@ -667,7 +668,7 @@ body.outdoor .progress-fill {
     flex:none
 }
 .compact-map #app-status {
-    right:var(--space)
+    right:var(--status-right,var(--space))
 }
 
 #app-status {

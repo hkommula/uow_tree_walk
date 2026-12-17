@@ -10,6 +10,7 @@
             this._button=typeof options.button==='string'?document.querySelector(options.button):options.button;
             this._button?.addEventListener('click',event=>{
                 event.preventDefault();event.stopPropagation();
+                if(this.options.onLocate?.())return;
                 this.options.onUserToggle?.(!this.tracking);
                 this.toggle();
             });

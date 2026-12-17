@@ -17,7 +17,7 @@ try{
         navigator.geolocation.clearWatch=id=>{window.__gps.active.delete(id);return clear(id);};
     `});
     await call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
-    await call('Page.navigate',{url:'http://127.0.0.1:8765/'});await waitMap();
+    await call('Page.navigate',{url:'http://127.0.0.1:8765/?testVisits=1'});await waitMap();
     await call('Page.removeScriptToEvaluateOnNewDocument',{identifier:init.identifier});
     assert.equal(await evaluate('mapView.basemap'),'aerial');
     await evaluate('mapView.setBasemap("dark")');

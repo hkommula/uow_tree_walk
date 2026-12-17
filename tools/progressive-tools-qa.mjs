@@ -12,7 +12,7 @@ try{
     const init=await c.call('Page.addScriptToEvaluateOnNewDocument',{source:`localStorage.clear();
         localStorage.setItem('uowTreeWalkWalkingPreferences',JSON.stringify({version:2,speed:55,arrivalThreshold:60}));`});
     await c.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
-    await c.call('Page.navigate',{url:'http://127.0.0.1:8765/?progressive-tools'});
+    await c.call('Page.navigate',{url:'http://127.0.0.1:8765/?testVisits=1&progressive-tools'});
     await c.waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready',30000);
     await c.call('Page.removeScriptToEvaluateOnNewDocument',{identifier:init.identifier});
     await c.call('Network.setCacheDisabled',{cacheDisabled:false});
