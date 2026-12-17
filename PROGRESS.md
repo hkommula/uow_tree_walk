@@ -218,3 +218,9 @@ Make the mobile tree reader more compact. Place botanical information below the 
 - Complete. Final reader and visit-validation browser reruns passed. Confirmed 14 fluid and enlarged-text layouts, four desktop reader sizing cases, native sharing and fallback links, labels around the current toolbar and sheet, photo/poster gallery, fullscreen pinch and pan, and restoration of the desktop controls. All 53 unit tests, syntax and whitespace checks passed. GPS tests use emulation. Physical-device field checks and deployment remain separate.
 - Implementation files for this phase include index.html, src/glass.css, src/editorial.css, src/tree-reader.js, src/walk-navigation.js and src/walk-experience.js. Updated browser fixtures under tools and added tests/visit-validation.test.cjs and tools/visit-validation-qa.mjs.
 - For temporary local QA open http://127.0.0.1:8765/?testVisits=1. Return to the plain URL to enforce the 30 m gate. The override is not stored. Visits made during testing still save to the local passport.
+
+## Mobile Map Tools
+- Goal is a content-sized navy panel with compact tabs, progress, estimates and actions. Desktop layout stays as it is.
+- Located the fixed mobile height and the shared desktop styles. Pending implementation and responsive browser checks.
+- Implemented content-sized mobile placement in src/walk-experience.js and the compact header, tabs, progress and actions in src/glass.css. Extended tools/mobile-framing-qa.mjs for narrow phones, enlarged text, proportional touch targets and action handlers. Unit, syntax, initial framing and popover checks passed. Final browser rerun is pending.
+- Complete. The Walk tab measured about 226 px at 390 x 844 with default text. Browser checks passed for 320 to 430 px phones, short landscape, 200% text, desktop inspector placement, all three Walk actions, map framing, settings and attribution focus. All 53 unit tests, syntax checks and the whitespace check passed.

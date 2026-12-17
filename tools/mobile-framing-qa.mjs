@@ -66,9 +66,46 @@ try{
         assert.ok(await evaluate('$("map-tools").scrollWidth<=$("map-tools").clientWidth+1'));
         assert.deepEqual(await camera(),collapsed);
     }
+    await evaluate('closeUtility()');
+    for(const [width,height,font] of [[390,844,100],[320,568,100],[320,568,200],[640,360,200]]){
+        await size(width,height);
+        await evaluate(`document.documentElement.style.fontSize='${font}%';scheduleLayout()`);
+        await wait(450);
+        await evaluate('$("map-tools-toggle").click()');
+        const bounds=await evaluate(`(()=>{
+            const panel=$('map-tools'),rect=el=>el.getBoundingClientRect();
+            const fits=el=>el.scrollWidth<=el.clientWidth+1;
+            const row=buttons=>buttons.every(button=>rect(button).width>=44&&rect(button).height>=44&&
+                Math.abs(rect(button).width-rect(buttons[0]).width)<1&&rect(button).top===rect(buttons[0]).top&&fits(button));
+            $('tools-layers-tab').click();
+            const layersHeight=rect(panel).height;
+            $('tools-walk-tab').click();
+            const walk=rect(panel);
+            const tabs=[...$('tools-tabs').children],actions=[...panel.querySelectorAll('.summary-actions button')];
+            const count=panel.querySelector('.tools-progress-count'),percent=panel.querySelector('.tools-progress-percent');
+            const bar=rect(panel.querySelector('.tools-progress-bar')),estimate=panel.querySelector('.tools-progress-estimate');
+            return {
+                fits:fits(panel)&&fits(panel.querySelector('.map-tools-title'))&&fits(count)&&fits(estimate),
+                staysOnscreen:Math.abs(walk.bottom-visualViewport.height-visualViewport.offsetTop)<1&&
+                    walk.top>=rect(document.querySelector('.map-controls')).bottom,
+                tabs:row(tabs),
+                actions:row(actions)&&actions.map(button=>button.textContent).join('/')==='Explore/New walk/Finish'&&
+                    actions.every(button=>rect(button.querySelector('i')).bottom<=rect(button.querySelector('span')).top),
+                progress:Math.abs(bar.right-rect(percent).right)<1&&bar.top>=rect(count).bottom&&bar.height<=4,
+                compact:${height<=400}||walk.height<layersHeight&&panel.scrollHeight<=panel.clientHeight+1
+            };
+        })()`);
+        assert.ok(Object.values(bounds).every(Boolean),JSON.stringify({width,height,font,bounds}));
+        await evaluate('closeUtility()');
+    }
+    await size(375,812);
+    await evaluate('document.documentElement.style.fontSize="";scheduleLayout()');
+    await wait(450);
+    await evaluate('$("map-tools-toggle").click()');
+    const beforeBasemap=await camera();
     await evaluate('mapView.setBasemap("light");true');
     await waitFor('mapView.ready&&mapView.settings.basemap==="light"');
-    assert.deepEqual(await camera(),collapsed);
+    assert.deepEqual(await camera(),beforeBasemap);
     await evaluate('closeUtility();showBrowser();activateTree(treeData[2].id);$("detail-walk").click();$("start-without-location").click()');
     await wait(1200);
     assert.ok(await evaluate('isTreeNavigation()&&sheetState==="half"&&$("tree-gallery-image").offsetHeight>0'));
@@ -96,6 +133,24 @@ try{
     const moving=await camera();
     assert.equal(moving[2],still[2]);
     assert.ok(Math.abs(moving[3]-90)<2,'follow turns east with reliable movement');
+
+    const openWalkTab='$("map-tools-toggle").click();$("tools-walk-tab").click()';
+    await evaluate(openWalkTab);
+    await evaluate('document.querySelector("[data-tools-finish]").click()');
+    assert.ok(await evaluate('$("finish-walk-confirm").open'));
+    await evaluate('$("finish-walk-confirm").close("finish")');
+    await waitFor('walk.status==="complete"&&$("map-tools").hidden');
+    await evaluate(openWalkTab+';document.querySelector("#tools-walk-summary .summary-actions button:nth-child(2)").click()');
+    assert.ok(await evaluate('walkView==="home"&&walk.status==="preview"&&walk.mode==="quick"'));
+    await evaluate(openWalkTab+';document.querySelector("#tools-walk-summary .summary-actions button").click()');
+    assert.ok(await evaluate('walkView==="browse"&&$("map-tools").hidden'));
+
+    await size(1440,900);
+    await waitFor('!isSheetLayout()&&$("tools-tabs").hidden');
+    await evaluate('$("map-tools-toggle").click()');
+    assert.ok(await evaluate(`$("map-tools").dataset.placement==="side"&&
+        document.querySelector("#tools-walk-summary [data-summary-action]").textContent==="Start walk"&&
+        !document.querySelector("[data-tools-finish]")`));
     assert.deepEqual(errors,[]);
     console.log('Mobile framing passed');
 }finally{

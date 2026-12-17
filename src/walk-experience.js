@@ -293,15 +293,14 @@ function positionPopover(panel,anchor){
     set('bottom','auto');
     if(inspector&&isSheetLayout()){
         panel.dataset.placement='bottom';
-        const height=viewport?.height||innerHeight;
+        const viewportBottom=(viewport?.offsetTop||0)+(viewport?.height||innerHeight);
         const controls=document.querySelector('.map-controls').getBoundingClientRect();
-        const available=height+(viewport?.offsetTop||0)-controls.bottom-space;
-        const size=Math.max(0,Math.min(available,Math.max(19*rem,Math.min(25*rem,height*.48))+safe('bottom')));
+        const available=Math.max(0,viewportBottom-controls.bottom-Math.min(space,8));
         set('left',`${viewport?.offsetLeft||0}px`);
-        set('top',`${height+(viewport?.offsetTop||0)-size}px`);
         set('inlineSize',`${viewport?.width||innerWidth}px`);
-        set('blockSize',`${size}px`);
-        set('maxBlockSize',`${size}px`);
+        set('blockSize','');
+        set('maxBlockSize',`${available}px`);
+        set('top',`${viewportBottom-panel.getBoundingClientRect().height}px`);
         return;
     }
     set('blockSize','');
@@ -972,14 +971,15 @@ function walkSummaryHTML(compact=false){
         // opening or refreshing tools never calculates a different route.
         const distance=$('stat-dist').textContent.includes('--')?'0 m':$('stat-dist').textContent,time=$('stat-time').textContent.includes('--')?'0 min':$('stat-time').textContent;
         const label=primary==='Resume'?'Resume walk':primary;
-        const mobileActions=isSheetLayout()?`<button class="text-btn symbol-action" onclick="showBrowser()">${actionHTML('tree','Explore')}</button>
+        const mobile=isSheetLayout();
+        const mobileActions=mobile?`<button class="text-btn symbol-action" onclick="showBrowser()">${actionHTML('tree','Explore')}</button>
             <button class="text-btn symbol-action" onclick="newWalk()">${actionHTML('arrow-repeat','New walk')}</button>
-            <button class="text-btn symbol-action" onclick="confirmFinishWalk()" ${WalkSession.unfinished(walk.status)?'':'disabled'}>${actionHTML('flag','Finish')}</button>`:'';
+            <button class="text-btn symbol-action" data-tools-finish onclick="confirmFinishWalk()" ${WalkSession.unfinished(walk.status)?'':'disabled'}>${actionHTML('flag','Finish')}</button>`:'';
         const actionClass=!active&&pending?'walk-btn primary':'text-btn';
-        return `<div class="tools-progress"><div class="tools-progress-heading"><h2 class="tools-section-label">${walk.status==='complete'?(walk.finishReason==='finished'?'Walk finished':'Walk complete'):'Walk progress'}</h2><span class="summary-save" data-saved="${walkSaveAvailable}" role="img" aria-label="${saved}" title="${saved}">${actionHTML('phone')}<i class="save-indicator bi bi-${walkSaveAvailable?'check-circle-fill':'dash-circle-fill'}" aria-hidden="true"></i></span></div>
+        return `<div class="tools-progress"><div class="tools-progress-heading"><h2 class="tools-section-label${mobile?' sr-only':''}">${walk.status==='complete'?(walk.finishReason==='finished'?'Walk finished':'Walk complete'):'Walk progress'}</h2><span class="summary-save" data-saved="${walkSaveAvailable}" role="img" aria-label="${saved}" title="${saved}">${actionHTML('phone')}<i class="save-indicator bi bi-${walkSaveAvailable?'check-circle-fill':'dash-circle-fill'}" aria-hidden="true"></i></span></div>
             <div class="tools-progress-stats"><p class="tools-progress-count"><strong>${progress.done} / ${progress.total}</strong><span>trees visited</span></p><span class="tools-progress-percent" aria-hidden="true">${progress.percent}%</span></div>
             ${walkProgressTrack(progress,'tools-progress-bar')}
-            ${!hasLeg?'':waitingForTreeGPS()?'<p class="tools-progress-estimate">Waiting for GPS</p>':`<p class="tools-progress-estimate" title="Approximate remaining walking distance and duration, including stops"><span>${actionHTML('footprints')}${escapeHTML(distance)}</span><span aria-hidden="true">·</span><span>${actionHTML('clock')}${escapeHTML(time)} estimated</span><span class="sr-only"> remaining, including stops</span></p>`}
+            ${!hasLeg?'':waitingForTreeGPS()?'<p class="tools-progress-estimate">Waiting for GPS</p>':`<p class="tools-progress-estimate" title="Approximate remaining walking distance and duration, including stops"><span>${actionHTML('footprints')}${escapeHTML(distance)}</span><span aria-hidden="true">·</span><span>${actionHTML('clock')}${mobile?'~':''}${escapeHTML(time)}${mobile?'':' estimated'}</span><span class="sr-only">${mobile?' estimated':''} remaining, including stops</span></p>`}
         </div><div class="summary-actions">${mobileActions||`<button class="${actionClass} symbol-action" data-summary-action="primary" aria-label="${label}" title="${label}" onclick="${active?'pauseWalking()':pending?'requestWalkStart()':'continueExploring()'}">${actionHTML(active?'pause-fill':pending?'play-fill':'tree',label)}</button><button class="text-btn symbol-action new-walk-action" aria-label="Start a new walk" title="New walk" onclick="newWalk()">${actionHTML('arrow-repeat','New walk')}</button><button class="text-btn symbol-action" aria-label="Done with map tools" title="Done" onclick="closeUtility(true)">${actionHTML('check2','Done')}</button>`}</div>`;
     }
     if(walk.status==='complete'){
@@ -1003,7 +1003,8 @@ function renderWalkSummaries(){
         const panel=$(id),compact=id==='tools-walk-summary',html=walkSummaryHTML(compact);
         // Keep focus stable while the ten-second statistics refresh runs.
         if(panel.innerHTML===html)continue;
-        if(panel.contains(document.activeElement)){
+        const layoutChanged=compact&&(Boolean(panel.querySelector('[data-tools-finish]'))!==isSheetLayout());
+        if(!layoutChanged&&panel.contains(document.activeElement)){
             const doc=document.createElement('div');doc.innerHTML=html;
             const selectors=compact?['.tools-progress']:['h2','.summary-grid','.summary-save','.summary-progress-bar'];
             for(const selector of selectors){
@@ -1025,6 +1026,8 @@ function renderWalkSummaries(){
                     current.remove();
                 }
             }
+            const finish=panel.querySelector('[data-tools-finish]');
+            if(finish)finish.disabled=doc.querySelector('[data-tools-finish]').disabled;
         }else panel.innerHTML=html;
     }
 }
