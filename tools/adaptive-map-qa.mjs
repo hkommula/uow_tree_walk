@@ -49,6 +49,16 @@ try{
     await c.evaluate('document.querySelector(".popup-img-wrap").focus()');await c.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',text:'\r',windowsVirtualKeyCode:13});await c.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
     await c.waitFor('document.getElementById("lightbox").style.display==="flex"');await c.evaluate('closeLightbox()');await settle();
     await c.evaluate('document.querySelector(".detail-scroll").scrollTop=0');const point=await imagePoint();
+    const swipe=async (from,to)=>{
+        await c.call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:from,y:point.y}]});
+        await c.call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:to,y:point.y}]});
+        await c.call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        await settle();
+    };
+    await swipe(point.x,point.x-150);
+    assert.ok(await c.evaluate('document.querySelectorAll(".tree-hero img").length===1&&document.querySelector(".gallery-pager input").value==="2"&&lightbox.style.display==="none"'));
+    await swipe(point.x-150,point.x);
+    assert.ok(await c.evaluate('document.querySelector(".gallery-pager input").value==="1"&&lightbox.style.display==="none"'));
     await c.call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:point.x,y:point.y}]});await c.call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:point.x,y:point.y-25}]});await c.call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:point.x,y:point.y-80}]});await c.call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await settle();
     assert.equal(await c.evaluate('lightbox.style.display'),'none','vertical scrolling does not open the original');
     assert.ok(await c.evaluate('document.querySelector(".detail-scroll").scrollTop>0'),'vertical touch still scrolls reading content');

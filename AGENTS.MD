@@ -26,6 +26,12 @@ The focused tree name pill uses the shared `--tree-label-*` tokens in
 native marker outline. The interactive area can extend beyond the visible pill
 to preserve a 44px touch target.
 
+### Tree gallery - permanent design rule
+
+Show one active image at a time in the tree preview at every width.
+Never show a second preview, adjacent slide, or peeking image. Keep the full
+gallery, swipe and keyboard navigation, pagination and full-image viewer.
+
 ## Architecture
 
 This is a buildless single-page campus tour for a local HTTP server or GitHub Pages.
@@ -60,9 +66,8 @@ Pages package can bind those requests to the corresponding content hash.
   filters and light rows without nested blur. Bright basemaps optically dim only
   behind floating surfaces for legibility. Reduced transparency/unsupported filters
   have a readable solid fallback. Map themes stay independent of UI surfaces.
-  Plant reading alone uses matte rgba(25,39,52,.78), one outer 12px blur,
-  minimal translucent botanical sections and sage-green tab accents. Its
-  reduced-transparency fallback is solid #192734; other views keep their styling.
+  Home and tree reading use the shared Midnight navy surface and action tokens.
+  Keep the reader introduction and links flat with subtle row dividers.
   The Trees browser uses a restrained translucent navy surface, red selection
   borders and one shared Walk/Trees navigation node with the planning view.
 - src/campus-scene.js and campus-scene-worker.js: clip loaded global building
@@ -71,6 +76,7 @@ Pages package can bind those requests to the corresponding content hash.
 - src/trees.csv, src/trees_links.json: tree content and extra links.
 - campus_paths.geojson: OSM walking network. Local buildings.geojson is a historical
   asset only; never fetch it for the current map or duplicate global building geometry.
+  The export-only passport-campus.svg is derived offline by tools/passport-campus.mjs.
   The native campus path stroke and soft halo share visibility/restoration. Tagged
   sidewalks/crossings are quieter than ordinary footways; all remain below the
   red tour route and 3D buildings. Do not change network geometry for styling.
@@ -153,7 +159,7 @@ or the old five-second collapse timer.
 
 2D is north-up and overhead. 3D enables pitch/rotation and native fill extrusions.
 Buildings use the global OpenMapTiles building vector layer already in OpenFreeMap.
-Strip provider building layers before installing our one fill/extrusion pair. Read
+Strip provider building layers before installing our single 3D extrusion overlay. Read
 render_height/render_min_height; omit hide_3d features in 3D. Heights are approximate,
 with a 6 m display fallback and 100 m cap. Aerial adds this vector source only while
 3D is enabled and removes it on return to 2D. Do not add a second scene engine.
@@ -166,8 +172,8 @@ The supplied campus outline is indicative, not surveyed. Preserve its provenance
 Render clipped GeoJSON buildings, not the unfiltered global layer. Reclip when
 loaded vector tiles change; retain the result through basemap/style restoration.
 Do not render campus masks, stepped tint/feather bands, perimeter lines or a boundary
-legend item. The mask computation was removed. Retain outline geometry only for
-building clipping and navigation limits; no full-canvas blur/postprocessing.
+legend item. The mask computation was removed. Use the outline for building clipping, navigation limits,
+Walk to tree availability and the passport illustration; no full-canvas blur/postprocessing.
 Building labels at zoom 18+ use genuine provider names/education POIs only.
 
 ## State and interactions
@@ -176,36 +182,32 @@ Building labels at zoom 18+ use genuine provider names/education POIs only.
 - Display stop numbers from currentRoute, never from transient CSV row IDs.
 - Save progress with stable keys. Preserve uowTreeWalkSessionV1,
   uowTreeWalkCustomSettings and uowTreeWalkWalkingPreferences compatibility.
-- Basemap, 3D, Buildings and Walk route visibility use uowTreeWalkMapSettingsV1.
-  New buildings/route keys default to true. Auto-centre selection defaults to true
-  in existing walking preferences. Explicit Find on map/Fit walk bypass that preference.
-- The Buildings On/Off preference applies only to 2D. Hide/disable that row in 3D;
-  extrusions remain visible regardless of the saved 2D choice. Restore that choice
-  on return to 2D. Do not overwrite it when entering 3D.
-- Missing legacy settings keys default to enabled as before.
+- Basemap, 3D and Walk route visibility use uowTreeWalkMapSettingsV1.
+  Ignore legacy Buildings preferences. The single 2D/3D switch controls building
+  visibility and extrusion. In 2D remove the building overlay and labels.
+  Auto-centre defaults to true. Explicit Find on map/Fit walk bypass that preference.
 - Walk views are home, walking, browse, detail and summary. Native GPU failure must
   leave tree browsing, walking state and persistence working.
-- Preserve the detail structure with compact context-aware Back to walk / Trees
-  opposite GPS status, common/scientific names and route-stop badge
-  over a restrained faded image overlay. The gallery offers the supplied photograph
+- The reader toolbar groups Previous, Next, Share, Favourite and Close.
+  Close retains contextual return or exit. Peek shows the tree name, expand,
+  close and primary action. Retain common and scientific names, family and stop.
+  The gallery offers the supplied photograph
   and complete uncropped poster with enlargement; never invent extra image counts.
   Keep the small image counter; no white gallery arrow controls. Horizontal
   pagination dots accompany it when multiple images exist: 5px circles, 6px gaps,
   14px active pill and 225ms width/opacity transitions. One transparent 44px
   touch/keyboard slider hosts the tiny indicators, avoiding overlapping small
   button targets. Keep its node/focus when swapping images and synchronise it
-  after swipe/keyboard/direct selection. Reserve a slim visual footer lane below
-  names/species/Stop; hide the entire pagination for a single image.
+  after swipe/keyboard/direct selection. Keep pagination on the image and
+  hide it entirely for a single image.
   Horizontal touch swipe, mouse drag and Left/Right/Home/End browse images. Enter/Space still
   enlarge. Vertical scrolling and pinch zoom must remain native; never turn a drag
   into an enlargement click, and retain keyboard focus after swapping an image.
-  Overview contains Family and identifying features; Plant resources contains all
-  existing links as compact rows. Tabs use keyboard arrows/Home/End and native
-  ARIA tab semantics on desktop. The mobile Learn more disclosure uses the same
-  resource links. The pinned reading header groups Previous and Next beside GPS.
-  The mobile Walk to tree, Mark visited and Share buttons share a row, with an
-  inline fallback for very short viewports. Walk to tree uses the same Footprints
-  icon on desktop and mobile. The browser Locate action is available for
+  Show features directly below the details and resources as compact links.
+  Walk to tree and detours require fresh reliable GPS within the loaded campus
+  polygon, except for explicit localhost testVisits=1. Preserve the 30 m visit rule.
+  Keep the Footprints icon for Walk to tree.
+  The browser Locate action is available for
   explicit map positioning.
   Reading omits the repeated UOW title, walk-mode badge and header statistics.
   Keep the active walk menu in detail-nav, restoring it to guidance on return.
@@ -215,7 +217,7 @@ Building labels at zoom 18+ use genuine provider names/education POIs only.
   Confirm a manual finish before changing the session, and preserve recorded visits.
   The desktop reader sizes to its content with a viewport cap, uses a roughly
   470–527px width, and scrolls only the middle when needed. Its top navigation
-  and Walk, Mark visited and Share footer stay in place. Share links use stable
+  and Walk and Mark visited footer stay in place. Share links use stable
   tree keys and preserve the recipient's saved walk. Other readers keep their layout.
 - walkingDetailsOpen is transient UI state, not session data. Walking starts in a
   compact overview on desktop and mobile; View tree opens reading, Back to walk
@@ -255,11 +257,10 @@ Building labels at zoom 18+ use genuine provider names/education POIs only.
   Empty uow-explore to avoid duplicate points. Preserve this through style/context
   recovery; selecting a walk restores the ordinary clustering/collision rules.
   Never renumber trees or move their coordinates to implement this overview.
-- Map Tools is one viewport-bounded progressive inspector: live progress and ring,
-  full-width primary action, New walk/Done beneath, and quick basemap/2D/3D segments.
-  Auto-centre, Buildings, Walk route and extra preferences share one native
-  Advanced settings disclosure, initially collapsed. Reuse existing settings IDs
-  and nodes; do not create another settings popup. Map Guide is removed;
+- Map Tools uses equal columns for the live progress ring with distance, time
+  and visited count, and a vertical stack of relevant actions. Keep quick basemap
+  and perspective controls. Preserve the mobile Map/Layers/Walk tabs and desktop
+  Advanced settings disclosure. Reuse existing settings IDs and nodes; do not create another settings popup. Map Guide is removed;
   Fit walk belongs in the inspector heading beside its close button and keeps
   the inspector open, fitting into the remaining map area.
   The sole entry point is map-tools-toggle. Do not reintroduce custom-toggle or a
@@ -288,8 +289,7 @@ Building labels at zoom 18+ use genuine provider names/education POIs only.
   or a manual finish, and shows nonzero figures, Continue exploring, New walk and
   visit undo. A single-tree visit returns to Explore with a success notice and undo.
   Skipped stops leave the walk open for an explicit finish. Where planned, the
-  multi-tree return leg completes before the automatic summary. Map Tools uses a full-width primary with secondary
-  New walk/Done below, and reuses the header's existing remaining-distance/time
+  multi-tree return leg completes before the automatic summary. Map Tools reuses the header's existing remaining-distance/time
   estimates without recalculating a route for display. Saved status
   is an identifiable phone beside the heading: green with a check when saved,
   gray with a failure indicator if storage fails; retain an accessible status name.
@@ -333,13 +333,13 @@ preferences, persistence, 200% text and reduced motion. Use py tools/preview.py 
 serve fresh app assets while public tiles retain their normal browser cache.
 Run node tools/viewport-qa.mjs for the actual unobstructed canvas centre, geographic
 view preservation, selected-tree focus, landscape inspector, 2x3 statistics,
-mandatory 3D buildings and restoration of the saved 2D visibility choice.
+mandatory 3D buildings and removal of overlays on return to 2D.
 Run node tools/refinement-qa.mjs for canvas edge coverage, container-only resize,
 high-density screens, one-line actions/captions, live provider credits, removal of
 mask layers and updated reading-card structure. Observe the map container itself;
 resize native rendering from its measured dimensions with a small CSS overscan.
 Run node tools/plant-detail-qa.mjs for native focus-pill edge placement, resources
-and keyboard tabs, real photo/poster gallery, pinned reading controls, enlarged
+and direct resource links, real photo/poster gallery, pinned reading controls, enlarged
 text, theme restoration and idle label updates.
 Run node tools/progressive-tools-qa.mjs for the progressive inspector, live ring
 and estimates, disclosure keyboard access, original handlers, focus retention,
@@ -404,3 +404,26 @@ For multi-step tasks, maintain a PROGRESS.md file containing:
 - Pending tests and known issues.
 
 Update this file after each major implementation step. When resuming an interrupted task, inspect this file and the current codebase before continuing. Preserve existing working changes.
+
+### Model selection and usage optimisation
+
+Work efficiently and minimise unnecessary token consumption without compromising implementation quality.
+
+- Recommend GPT-6.3 Astra High for complex architecture, major redesigns, difficult debugging and interconnected features.
+- Recommend GPT-6.2 Sol High for moderately complex features and debugging.
+- Recommend GPT-6.2 Sol Medium for routine development, responsive layouts and UI improvements.
+- Recommend GPT-6 Luna Low for straightforward text, styling and minor edits.
+
+For large requests, divide implementation into logical phases.
+
+At natural phase boundaries, if a different model or reasoning level would be more appropriate:
+
+- Complete the current phase safely.
+- Record completed work, remaining tasks, affected files and test results.
+- Recommend the appropriate model and reasoning level.
+- Provide a concise continuation prompt.
+- Pause at that checkpoint for me to switch models.
+
+Do not interrupt routine work unnecessarily. Avoid excessive model switching, repeated codebase analysis and unrelated refactoring.
+
+When resuming after a model change, continue from the recorded development state without repeating completed work.

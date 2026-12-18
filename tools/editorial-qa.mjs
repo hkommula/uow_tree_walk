@@ -31,6 +31,7 @@ try{
         assert.equal(await c.evaluate('document.querySelector("#basemap input:checked").value'),mode);
         assert.deepEqual(await c.evaluate('map.getMaxBounds().toArray()'),limits);
     }
+    const openLayers=()=>c.evaluate('if(isSheetLayout()){$("tools-layers-tab").click();$("layer-more").open=true}else $("tools-advanced").open=true');
     const state=()=>c.evaluate('({route:currentRoute.map(t=>t.key),target:walk.target,skipped:[...walk.skipped],visited:[...visitedStops],elapsed:walk.elapsed})');
     const original=await state();
     for(const [width,height] of [[320,640],[375,812],[430,932],[640,360],[768,1024],[1440,960]]){
@@ -42,12 +43,12 @@ try{
         const progress=await c.evaluate('TreeWalkCore.progress(currentRoute,visitedStops,walk.skipped)');
         assert.equal(summary.values[0],`${progress.done} / ${progress.total}`);
         await c.evaluate('document.getElementById("map-tools-toggle").click()');await settle();
-        await c.evaluate('document.getElementById("tools-advanced").open=true');await settle();
+        await openLayers();await settle();
         const inspector=await c.evaluate(`(()=>{const el=document.getElementById('map-tools'),r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:visualViewport.height,overflow:el.scrollWidth>el.clientWidth}})()`);
         assert.ok(inspector.left>=0&&inspector.top>=0&&inspector.right<=width+1&&inspector.bottom<=inspector.height+1,JSON.stringify(inspector));
         assert.equal(inspector.overflow,false,`${width}: inspector overflow`);
         assert.ok(await c.evaluate('document.getElementById("clear-photo-cache").getBoundingClientRect().height>=44'));
-        const segments=await c.evaluate(`([...document.querySelectorAll('.segmented-control')].map(group=>{const r=[...group.querySelectorAll('label')].map(el=>el.getBoundingClientRect());return {id:group.id,singleLine:r.every(b=>Math.abs(b.top-r[0].top)<1),touch:r.every(b=>b.width>=43&&b.height>=43)}}))`);
+        const segments=await c.evaluate(`[...document.querySelectorAll('.segmented-control')].map(group=>{if(isSheetLayout())$(group.id==='basemap'?'tools-map-tab':'tools-layers-tab').click();const r=[...group.querySelectorAll('label')].map(el=>el.getBoundingClientRect());return {id:group.id,singleLine:r.every(b=>Math.abs(b.top-r[0].top)<1),touch:r.every(b=>b.width>=43&&b.height>=43)}})`);
         for(const segment of segments){assert.ok(segment.singleLine,`${width}: ${segment.id} single line`);assert.ok(segment.touch,`${width}: ${segment.id} touch targets`);}
         assert.deepEqual(await c.evaluate('map.getMaxBounds().toArray()'),limits,'geographic limits do not change with screen size');
         assert.deepEqual(await state(),original,'reading tools never resets progress');
@@ -62,7 +63,7 @@ try{
     await c.evaluate('document.getElementById("map-tools-toggle").click();document.getElementById("tools-advanced").open=true');
     assert.equal(await c.evaluate('walk.status'),'active','opening inspector does not pause navigation');
     const active=await state();
-    for(const [id,setting,layers] of [['layer-route','route',['uow-route-network-line','uow-route-direct-line','uow-endpoints-circle']],['layer-buildings','buildings',['uow-buildings-fill','uow-building-labels']]]){
+    for(const [id,setting,layers] of [['layer-route','route',['uow-route-network-line','uow-route-direct-line','uow-endpoints-circle']]]){
         await c.evaluate(`document.querySelector('#${id} input[value="off"]').click()`);
         assert.equal(await c.evaluate(`mapView.settings.${setting}`),false);
         for(const layer of layers)assert.equal(await c.evaluate(`map.getLayoutProperty('${layer}','visibility')`),'none');
@@ -72,11 +73,11 @@ try{
     await c.call('Page.reload',{ignoreCache:true});
     await c.waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready&&map.getStyle()?.sources?.openmaptiles',30000);
     assert.equal(await c.evaluate('walkingPreferences.autoCentreSelection'),false);
-    assert.equal(await c.evaluate('mapView.settings.route||mapView.settings.buildings'),false);
+    assert.equal(await c.evaluate('mapView.settings.route||!!map.getLayer("uow-buildings-3d")'),false);
     assert.deepEqual(await c.evaluate('({route:currentRoute.map(t=>t.key),target:walk.target,skipped:[...walk.skipped],visited:[...visitedStops]})'),{route:active.route,target:active.target,skipped:active.skipped,visited:active.visited});
     await c.evaluate('mapView.setBasemap("light")');await c.waitFor('mapView.basemap==="light"&&mapView.ready');
     assert.equal(await c.evaluate('map.getLayoutProperty("uow-route-network-line","visibility")'),'none','hidden layers survive a basemap switch');
-    await c.evaluate('mapView.setBuildingsVisible(true);mapView.setRouteVisible(true);startWalking();closeUtility();');await settle();
+    await c.evaluate('mapView.setRouteVisible(true);startWalking();closeUtility();');await settle();
     const centre=await c.evaluate('map.getCenter().toArray()');
     await c.evaluate('mapView.options.onTreeClick(treeData.at(-1).id)');await settle();
     assert.deepEqual(await c.evaluate('map.getCenter().toArray()'),centre,'disabled selection centring respects the camera');
@@ -92,6 +93,7 @@ try{
         await c.call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<900});
         await c.evaluate('document.documentElement.style.fontSize="200%";showWalkSummary();');await settle();
         await c.evaluate('document.getElementById("map-tools-toggle").click()');await settle();
+        await openLayers();await settle();
         assert.equal(await c.evaluate('document.documentElement.scrollWidth>document.documentElement.clientWidth'),false,`${width}: 200% page overflow`);
         assert.equal(await c.evaluate('document.getElementById("map-tools").scrollWidth>document.getElementById("map-tools").clientWidth'),false,`${width}: 200% inspector overflow`);
         assert.ok(await c.evaluate(`(()=>{const button=document.getElementById('clear-photo-cache'),r=button.getBoundingClientRect(),panel=document.getElementById('map-tools').getBoundingClientRect();return r.height>=44&&r.right<=panel.right+1;})()`),`${width}: cache action fits at enlarged text`);

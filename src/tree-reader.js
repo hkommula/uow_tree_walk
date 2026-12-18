@@ -1,6 +1,5 @@
-/* Tree photographs, resources, keyboard tabs and image enlargement. */
+/* Tree photographs, resources, pagination and image enlargement. */
 let mediaManifest={};
-let treeDetailTab='overview';
 const mediaReady=fetch(appAsset('photos/optimized/manifest.json')).then(r=>{if(!r.ok)throw Error('manifest');return r.json();}).then(data=>{mediaManifest=data;}).catch(()=>{});
 
 function imageVariant(tree,size){return mediaManifest[tree.img]?.[size]||null;}
@@ -38,13 +37,12 @@ function setupGallery(tree){
     display(1);
     slider.oninput=()=>display(slider.valueAsNumber);
     button.onkeydown=event=>{
-        if(!isSheetLayout())return;
         const page={Home:1,End:2,ArrowLeft:1,ArrowRight:2}[event.key];
         if(page){event.preventDefault();display(page);}
     };
     let start=null,dragged=false;
     button.onpointerdown=event=>{
-        if(!isSheetLayout()||event.button!==0)return;
+        if(event.button!==0)return;
         dragged=false;
         start=event.isPrimary?event:null;
         if(start)button.setPointerCapture(event.pointerId);
@@ -93,83 +91,14 @@ async function shareTree(id){
         link.select();
     }
 }
-function updatePlantTabs(){
-    for(const name of ['overview','resources']){
-        const selected=name===treeDetailTab,button=$('plant-tab-'+name);
-        button.setAttribute('aria-selected',String(selected));
-        button.tabIndex=selected?0:-1;
-        $('plant-'+name).hidden=!selected;
-    }
-}
-// The navigation nodes are shared across trees. Return them before replacing a card.
-function restoreReaderControls(){
-    const nav=document.querySelector('.detail-nav');
-    const row=$('tree-navigation'),stepper=document.querySelector('.tree-stepper');
-    if(row.parentElement!==nav)nav.prepend(row);
-    if(stepper.parentElement!==nav)nav.append(stepper);
-    const favourite=$('tree-favourite');
-    if(favourite)document.querySelector('.passport-reader').append(favourite);
-}
 function syncPlantReaderLayout(){
     const card=document.querySelector('#detail-content-area .detail-card');
     if(!card)return;
-    const height=window.visualViewport?.height||innerHeight;
-    const layout=!isSheetLayout()?'sidebar':height<340?'inline':'sheet';
-    const desktopActions=layout==='sidebar'&&matchMedia('(min-width:64rem)').matches;
-    if(card.dataset.readerLayout===layout&&card.hasAttribute('data-desktop-actions')===desktopActions)return;
-    const focus=document.activeElement;
-    const actions=card.querySelector('.detail-primary-actions'),footer=card.querySelector('.detail-footer');
-    const walkButton=$('detail-walk'),share=$('detail-share'),visit=card.querySelector('.popup-btns');
-    restoreReaderControls();
-    const mobile=layout!=='sidebar';
-    if(mobile){
-        $('fold-reader').before($('tree-favourite'));
-        card.querySelector('.reader-metrics').prepend($('tree-navigation'));
-        card.querySelector('.reader-extras').append(document.querySelector('.tree-stepper'),share);
-    }else{
-        actions.append(share);
-        const slider=card.querySelector('.gallery-pager input');
-        if(slider?.value==='2'){slider.value='1';slider.oninput();}
-    }
-    $('plant-tab-resources').querySelector('span').textContent=mobile?'Resources':'Plant resources';
-    card.dataset.readerLayout=layout;
-    card.toggleAttribute('data-desktop-actions',desktopActions);
-    share.hidden=layout==='sidebar'&&!desktopActions;
-    footer.hidden=layout==='inline';
-    walkButton.classList.toggle('ui-row',layout==='sidebar'&&!desktopActions);
-    const walkLabel=walkButton.querySelector(layout==='sidebar'?'.detail-sidebar-label':'.detail-sheet-label');
-    walkButton.setAttribute('aria-label',walkLabel.textContent);
-    if(layout==='sidebar'&&!desktopActions){
-        card.querySelector('.detail-walk-slot').append(walkButton);
-        footer.append(visit);
-        actions.hidden=true;
-    }else{
-        actions.prepend(walkButton,visit);
-        (layout==='inline'?card.querySelector('.detail-inline-actions'):footer).prepend(actions);
-        actions.hidden=false;
-    }
-    updatePlantTabs();
-    if(!card.contains(focus))return;
-    if(focus.getClientRects().length)focus.focus({preventScroll:true});
-    else if(focus===share)visit.querySelector('button').focus({preventScroll:true});
-    else if(focus.closest('.plant-tabs'))$('plant-tab-'+treeDetailTab).focus({preventScroll:true});
-}
-function selectPlantTab(tab,focus=false){
-    if(!['overview','resources'].includes(tab))return;
-    treeDetailTab=tab;
-    const card=document.querySelector('#detail-content-area .detail-card');
-    if(!card)return;
-    updatePlantTabs();
-    // Keep the selected tab in view without scrolling the surrounding map/page.
-    const body=card.querySelector('.detail-scroll'),controls=card.querySelector('.plant-tabs');
-    body.scrollTop+=controls.getBoundingClientRect().top-body.getBoundingClientRect().top;
-    saveWalk();
-    if(focus)$('plant-tab-'+tab).focus({preventScroll:true});
-    scheduleLayout();
-}
-function plantTabKeydown(event){
-    if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
-    event.preventDefault();selectPlantTab(event.key==='Home'?'overview':event.key==='End'?'resources':treeDetailTab==='overview'?'resources':'overview',true);
+    const sheet=isSheetLayout();
+    card.dataset.readerLayout=sheet?'sheet':'sidebar';
+    card.toggleAttribute('data-desktop-actions',!sheet);
+    const button=$('detail-walk');
+    button.setAttribute('aria-label',button.querySelector(sheet?'.detail-sheet-label':'.detail-sidebar-label').textContent);
 }
 function treeThumbnailHTML(tree){
     const variants=mediaManifest[tree.img];

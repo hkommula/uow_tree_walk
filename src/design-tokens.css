@@ -43,6 +43,10 @@
     --compact-height:1.625rem;
     --compact-radius:.25rem;
 
+    --action-fill:#0663d9;
+    --action-hover:#0956ba;
+    --progress-start:#b8fa48;
+    --progress-end:#2fe4ef;
     --walk-progress-surface:#101f34;
     --walk-progress-text:#f4f7fc;
     --walk-progress-muted:#c4cfdd;

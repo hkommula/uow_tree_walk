@@ -67,7 +67,7 @@ try{
         assert.deepEqual(await camera(),collapsed);
     }
     await evaluate('closeUtility()');
-    for(const [width,height,font] of [[390,844,100],[320,568,100],[320,568,200],[640,360,200]]){
+    for(const [width,height,font] of [[375,812,100],[430,932,100],[390,844,100],[320,568,100],[320,568,200],[640,360,200]]){
         await size(width,height);
         await evaluate(`document.documentElement.style.fontSize='${font}%';scheduleLayout()`);
         await wait(450);
@@ -83,17 +83,18 @@ try{
             $('tools-walk-tab').click();
             const walk=rect(panel);
             const tabs=[...$('tools-tabs').children],actions=[...panel.querySelectorAll('.summary-actions button')];
-            const count=panel.querySelector('.tools-progress-count'),percent=panel.querySelector('.tools-progress-percent');
-            const bar=rect(panel.querySelector('.tools-progress-bar')),estimate=panel.querySelector('.tools-progress-estimate');
+            const count=panel.querySelector('.tools-progress-count'),estimate=panel.querySelector('.tools-ring-text');
+            const ring=rect(panel.querySelector('.tools-ring')),text=rect(estimate);
             return {
                 fits:fits(panel)&&fits(panel.querySelector('.map-tools-title'))&&fits(count)&&fits(estimate),
                 staysOnscreen:Math.abs(walk.bottom-visualViewport.height-visualViewport.offsetTop)<1&&
                     walk.top>=rect(document.querySelector('.map-controls')).bottom,
                 mapCredits,tabs:row(tabs),
-                actions:row(actions)&&actions.map(button=>button.textContent).join('/')==='Explore/New walk/Finish'&&
-                    actions.every(button=>rect(button.querySelector('i')).bottom<=rect(button.querySelector('span')).top),
-                progress:Math.abs(bar.right-rect(percent).right)<1&&bar.top>=rect(count).bottom&&bar.height<=4,
-                compact:${height<=400}||walk.height<layersHeight&&panel.scrollHeight<=panel.clientHeight+1
+                actions:actions.every((b,i)=>fits(b)&&rect(b).height>=44&&rect(b).left>ring.right&&
+                    (!i||rect(b).top>=rect(actions[i-1]).bottom))&&actions.map(b=>b.textContent).join('/')==='Start walk/New walk',
+                progress:Math.abs(ring.width-ring.height)<1&&text.top>ring.top&&text.bottom<ring.bottom&&
+                    text.left>ring.left&&text.right<ring.right&&ring.width>110,
+                compact:innerWidth>innerHeight?walk.height<=innerHeight-44:walk.height<=innerHeight*.65+1
             };
         })()`);
         assert.ok(Object.values(bounds).every(Boolean),JSON.stringify({width,height,font,bounds}));
@@ -107,13 +108,16 @@ try{
     await evaluate('mapView.setBasemap("light");true');
     await waitFor('mapView.ready&&mapView.settings.basemap==="light"');
     assert.deepEqual(await camera(),beforeBasemap);
-    await evaluate('closeUtility();showBrowser();activateTree(treeData[2].id);$("detail-walk").click();$("start-without-location").click()');
+    await evaluate('closeUtility();showBrowser();activateTree(treeData[2].id)');
+    assert.ok(await evaluate('$("detail-walk").disabled'));
+    await call('Browser.setPermission',{permission:{name:'geolocation'},setting:'granted'});
+    const fix=await evaluate('({latitude:activeTree.lat,longitude:activeTree.lng,accuracy:4})');
+    await call('Emulation.setGeolocationOverride',fix);
+    await evaluate('locationTracker.start()');
+    await waitFor('!$("detail-walk").disabled');
+    await evaluate('$("detail-walk").click()');
     await wait(1200);
     assert.ok(await evaluate('isTreeNavigation()&&sheetState==="half"&&$("tree-gallery-image").offsetHeight>0'));
-    await call('Browser.setPermission',{permission:{name:'geolocation'},setting:'granted'});
-    const fix=await evaluate('({latitude:targetTree().lat,longitude:targetTree().lng,accuracy:4})');
-    await call('Emulation.setGeolocationOverride',fix);
-    await evaluate('$("gps-toggle").click()');
     await waitFor('navigation.follow&&navigation.lastFollow&&!map.isMoving()');
     const watch=await evaluate('locationTracker.watchId');
     const touch=(type,x)=>call('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y:150}]:[]});
@@ -143,11 +147,12 @@ try{
     await waitFor('walk.status==="complete"&&$("map-tools").hidden');
     await evaluate(openWalkTab);
     assert.ok(await evaluate(`document.querySelector('.tools-progress-heading h2').textContent==='Walk finished'&&
-        document.querySelector('.tools-progress-estimate').title.includes('elapsed')&&document.querySelector('[data-tools-finish]').disabled`));
+        document.querySelector('.tools-ring-text [title]').title.includes('elapsed')&&!document.querySelector('[data-tools-finish]')`));
     await evaluate('document.querySelector("#tools-walk-summary .summary-actions button:nth-child(2)").click()');
     assert.ok(await evaluate('walkView==="home"&&walk.status==="preview"&&walk.mode==="quick"'));
     await evaluate(openWalkTab+';document.querySelector("#tools-walk-summary .summary-actions button").click()');
-    assert.ok(await evaluate('walkView==="browse"&&$("map-tools").hidden'));
+    assert.ok(await evaluate('walk.status==="active"&&$("map-tools").hidden'));
+    await evaluate('pauseWalking();selectWalkMode("quick",false)');
 
     await size(1440,900);
     await waitFor('!isSheetLayout()&&$("tools-tabs").hidden');

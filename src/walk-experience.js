@@ -6,6 +6,22 @@ const ARRIVAL_DISTANCE=WalkNavigation.visitRadius;
 // Local QA is opt-in for this page load only. Never persist the exception.
 const testingVisits=['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&
     new URLSearchParams(location.search).get('testVisits')==='1';
+function treeWalkRestriction(){
+    if(testingVisits)return '';
+    if(document.body.dataset.gpsQuality==='outside')return 'Available on campus only';
+    if(document.hidden||!locationTracker.isTracking()||!userLoc)return 'Enable location to continue';
+    if(!WalkNavigation.reliable(userLoc))return 'Waiting for accurate GPS';
+    if(!mapView.boundary)return 'Campus boundary unavailable';
+    return CampusScene.contains([userLoc.lng,userLoc.lat],mapView.boundary.geometry)?'':'Available on campus only';
+}
+function updateTreeWalkAvailability(){
+    const button=$('detail-walk');
+    if(!button)return;
+    const reason=treeWalkRestriction();
+    button.disabled=!!reason;
+    if($('walk-availability').textContent!==reason)$('walk-availability').textContent=reason;
+}
+mapView.boundaryReady?.then(updateTreeWalkAvailability);
 function visitPermission(id){
     if(testingVisits)return {allowed:true,reason:'Test mode'};
     const tree=treeById.get(id);
@@ -164,17 +180,18 @@ function syncCardHeader(){
     if(walkView==='walking')$('walk-strip').hidden=open;
     const destination=walkView==='walking'?'walking':detailReturnView;
     const backLabel=destination==='browse'?'Trees':destination==='summary'?'Summary':'Back to walk';
-    if(direct)setAction('detail-back','x-lg','Exit',walk.detour?'Exit detour and return to walk':'Exit navigation');
-    else if(TreePassport.reading)setAction('detail-back','arrow-left','Passport','Back to Tree Passport');
-    else setAction('detail-back','arrow-left',backLabel,destination==='browse'?'Back to trees':backLabel);
+    const closeLabel=direct?(walk.detour?'Exit detour and return to walk':'Exit navigation'):
+        TreePassport.reading?'Back to Tree Passport':destination==='browse'?'Back to trees':backLabel;
+    $('detail-back').title=closeLabel;
+    $('detail-back').setAttribute('aria-label','Close tree details. '+closeLabel);
     const menu=$('walk-menu-toggle'),readingHeader=document.querySelector('.detail-nav');
-    if(open){if(menu.parentElement!==readingHeader)readingHeader.append(menu);}
+    if(open){if(menu.parentElement!==readingHeader)readingHeader.insertBefore(menu,$('detail-back'));}
     else if(menu.parentElement!==$('walk-overflow-actions'))$('walk-overflow-actions').append(menu);
     menu.hidden=direct||walk.status!=='active';
     syncFinishWalkButton();
 }
 function syncFinishWalkButton(){
-    const finish=$('finish-walk');finish.hidden=isTreeNavigation()||!WalkSession.unfinished(walk.status);
+    const finish=$('finish-walk');finish.hidden=isTreeNavigation()||!WalkSession.unfinished(walk.status)||(!$('map-tools').hidden&&!$('tools-walk-summary').hidden);
     if(finish.hidden)return;
     const header=$('walk-header-actions'),mapTools=$('map-tools-toggle');
     const destination=!$('walk-strip').hidden&&walkView==='walking'&&openUtility?.panel.id!=='map-tools'?header:mapTools.parentElement;
@@ -206,7 +223,6 @@ function selectBrowserTree(id,{fromMap=false,restore=false}={}){
     const tree=treeById.get(id);if(!tree)return;
     navigation.follow=false;
     const previous=activeTreeId;activeTreeId=id;activeTree=tree;
-    if(previous!==id)treeDetailTab='overview';
     if(previous&&previous!==id)updateMarkerStyle(previous);
     updateMarkerStyle(id);syncBrowserSelection();updateNavigation();
     if(!restore&&walkingPreferences.autoCentreSelection)flyToVisible([tree.lat,tree.lng],19,{animate:motionOK(),duration:.45});
@@ -343,6 +359,7 @@ function selectToolTab(selected){
         tab.setAttribute('aria-selected',String(active));
         $(tab.getAttribute('aria-controls')).hidden=!active;
     }
+    syncFinishWalkButton();
     $('location-layer').checked=locationTracker.isTracking();
     $('map-tools').scrollTop=0;
     positionOpenPopovers();
@@ -545,7 +562,7 @@ function saveWalk(){
     const centre=map?.getCenter();
     const data=WalkStorage.encode({walk,route:currentRoute,visited:visitedStops,discover:discoveries,treeById,elapsed:elapsedTime(),ui:{
         view:walkView,selection:activeTreeId,sheet:sheetState,detailReturn:detailReturnView,reading:walkingDetailsOpen,
-        filter:listFilter,sort:listSort,search:searchText,radius:nearbyRadius,tab:treeDetailTab,
+        filter:listFilter,sort:listSort,search:searchText,radius:nearbyRadius,tab:'overview',
         scroll:[document.querySelector('.panel-body').scrollTop,stopsList.scrollTop,
             document.querySelector('.detail-scroll')?.scrollTop||0],
         camera:centre?[centre.lng,centre.lat,map.getZoom()]:null
@@ -613,7 +630,6 @@ async function initializeWalkExperience(){
         detailReturnView=ui.detailReturn;
         if(ui.selection&&ui.view==='detail'){
             walkView='detail';activeTreeId=ui.selection;
-            treeDetailTab=ui.tab;
             activateTree(ui.selection,{passive:true});
         }else if(ui.view==='walking'&&walk.status==='paused'&&(walk.mode==='single'||walk.detour)){
             // Reloads pause the timer. Resume from the planner without briefly
@@ -638,7 +654,6 @@ async function initializeWalkExperience(){
     else setWalkView('home');
     if(sharedTree){
         setSheetState('half');
-        treeDetailTab='overview';
         activateTree(sharedTree.id,{passive:true,locate:true});
         // Apply the external selection once so later reloads resume the user's view.
         entryURL.searchParams.delete('tree');
@@ -792,6 +807,7 @@ function startWalking({focusOrigin=false}={}){
 }
 let pendingSingleTree=null;
 function requestWalkStart(singleTree=null){
+    if(singleTree&&treeWalkRestriction()){updateTreeWalkAvailability();return;}
     closeUtility();
     if(locationTracker.isTracking())locationTracker.start();
     // Guided walks already show their GPS or campus origin in the planner.
@@ -805,6 +821,7 @@ function requestWalkStart(singleTree=null){
 }
 function startWithLocation(enabled){
     $('walk-location').close();
+    if(pendingSingleTree&&treeWalkRestriction()){pendingSingleTree=null;updateTreeWalkAvailability();return;}
     if(pendingSingleTree)selectWalkMode('single',false,[pendingSingleTree]);
     pendingSingleTree=null;
     if(enabled){
@@ -911,6 +928,8 @@ function skipStop(){
     showStatus('Tree skipped. Undo is available in the walk menu.');
 }
 function walkToTree(id){
+    const reason=treeWalkRestriction();
+    if(reason){updateTreeWalkAvailability();showStatus(reason);return;}
     const tree=treeById.get(id);
     if(!tree)return;
     const leg=walkingLeg(walkOrigin(),tree);
@@ -971,23 +990,29 @@ function walkSummaryHTML(compact=false){
     const undo=walk.journal.at(-1)?.action;
     const primary=active?'Pause':pending?(preview?'Start walk':'Resume'):'Explore',saved=walkSaveAvailable?'Saved on this device':'Unable to save on this device';
     if(compact){
-        // Reuse estimates already rendered by the existing walking/planning UI;
-        // opening or refreshing tools never calculates a different route.
-        const complete=walk.status==='complete',mobile=isSheetLayout();
-        const distance=complete?formatDistance(walk.distance||walk.estimatedDistance):$('stat-dist').textContent.replace('--','0');
-        const time=complete?(elapsedTime()<60000&&elapsedTime()>0?'<1':minutes)+' min':$('stat-time').textContent.replace('--','0');
-        const estimateTitle=complete?'Walk distance and elapsed duration':'Approximate remaining walking distance and duration, including stops';
-        const heading=complete?(walk.finishReason==='finished'?'Walk finished':'Walk complete'):active?'Walk in progress':walk.status==='paused'?'Walk paused':'Walk progress';
-        const label=primary==='Resume'?'Resume walk':primary;
-        const mobileActions=mobile?`<button class="text-btn symbol-action" onclick="showBrowser()">${actionHTML('tree','Explore')}</button>
-            <button class="text-btn symbol-action" onclick="newWalk()">${actionHTML('arrow-repeat','New walk')}</button>
-            <button class="text-btn symbol-action" data-tools-finish onclick="confirmFinishWalk()" ${WalkSession.unfinished(walk.status)?'':'disabled'}>${actionHTML('flag','Finish')}</button>`:'';
-        const actionClass=!active&&pending?'walk-btn primary':'text-btn';
-        return `<div class="tools-progress"><div class="tools-progress-heading"><h2 class="tools-section-label${mobile&&!complete&&walk.status!=='paused'?' sr-only':''}">${heading}</h2><span class="summary-save" data-saved="${walkSaveAvailable}" role="img" aria-label="${saved}" title="${saved}">${actionHTML('phone')}<i class="save-indicator bi bi-${walkSaveAvailable?'check-circle-fill':'dash-circle-fill'}" aria-hidden="true"></i></span></div>
-            <div class="tools-progress-stats"><p class="tools-progress-count"><strong>${progress.done} / ${progress.total}</strong><span>trees visited</span></p><span class="tools-progress-percent" aria-hidden="true">${progress.percent}%</span></div>
-            ${walkProgressTrack(progress,'tools-progress-bar')}
-            ${!hasLeg&&!complete?'':!complete&&waitingForTreeGPS()?'<p class="tools-progress-estimate">Waiting for GPS</p>':`<p class="tools-progress-estimate" title="${estimateTitle}"><span>${actionHTML('footprints')}${escapeHTML(distance)}</span><span aria-hidden="true">·</span><span>${actionHTML('clock')}${mobile&&!complete?'~':''}${escapeHTML(time)}${mobile||complete?'':' estimated'}</span><span class="sr-only">${complete?' elapsed':(mobile?' estimated':'')+' remaining, including stops'}</span></p>`}
-        </div><div class="summary-actions">${mobileActions||`<button class="${actionClass} symbol-action" data-summary-action="primary" aria-label="${label}" title="${label}" onclick="${active?'pauseWalking()':pending?'requestWalkStart()':'continueExploring()'}">${actionHTML(active?'pause-fill':pending?'play-fill':'tree',label)}</button><button class="text-btn symbol-action new-walk-action" aria-label="Start a new walk" title="New walk" onclick="newWalk()">${actionHTML('arrow-repeat','New walk')}</button><button class="text-btn symbol-action" aria-label="Done with map tools" title="Done" onclick="closeUtility(true)">${actionHTML('check2','Done')}</button>`}</div>`;
+        const complete=walk.status==='complete',ongoing=WalkSession.unfinished(walk.status);
+        const distance=complete?formatDistance(walk.distance||walk.estimatedDistance):$('stat-dist').textContent;
+        const time=complete?(elapsedTime()<60000&&elapsedTime()>0?'<1':minutes)+' min':$('stat-time').textContent;
+        const description=complete?'Walk distance and elapsed time':waitingForTreeGPS()?'Waiting for GPS':'Estimated remaining distance and time including stops';
+        const heading=complete?(walk.finishReason==='finished'?'Walk finished':'Walk complete'):walk.status==='paused'?'Walk paused':'Walk progress';
+        const canSkip=active&&!walk.returning&&walk.target!=null&&walk.mode!=='single';
+        const percent=progress.total?100*progress.done/progress.total:0;
+        return `<div class="tools-progress-heading"><h2 class="tools-section-label">${heading}</h2><span class="summary-save" data-saved="${walkSaveAvailable}" role="img" aria-label="${saved}" title="${saved}">${actionHTML('phone')}<i class="save-indicator bi bi-${walkSaveAvailable?'check-circle-fill':'dash-circle-fill'}" aria-hidden="true"></i></span></div>
+        <div class="tools-progress">
+            <div class="tools-ring" role="progressbar" aria-label="Trees visited" aria-valuemin="0" aria-valuemax="${progress.total}" aria-valuenow="${progress.done}" aria-valuetext="${progress.done} of ${progress.total} trees visited" style="--visited:${percent}%"></div>
+            <div class="tools-ring-text">
+                <span class="sr-only">${description}</span>
+                <span title="${description}">${escapeHTML(distance)}</span>
+                <span title="${description}">${escapeHTML(time)}</span>
+                <span class="tools-progress-count"><strong>${progress.done}/${progress.total}</strong> trees</span>
+            </div>
+        </div>
+        <div class="summary-actions">
+            <button class="walk-btn primary symbol-action" data-summary-action="primary" onclick="${active?'pauseWalking()':pending?'requestWalkStart()':'continueExploring()'}">${actionHTML(active?'pause-fill':pending?'play-fill':'tree',primary)}</button>
+            ${canSkip?`<button class="text-btn symbol-action" data-tools-skip onclick="closeUtility();skipStop()">${actionHTML('skip-forward','Skip tree')}</button>`:''}
+            ${ongoing?`<button class="text-btn symbol-action" data-tools-finish onclick="confirmFinishWalk()">${actionHTML('flag','Finish walk')}</button>`:''}
+            ${!active?`<button class="text-btn symbol-action new-walk-action" onclick="newWalk()">${actionHTML('arrow-repeat','New walk')}</button>`:''}
+        </div>`;
     }
     if(walk.status==='complete'){
         const distance=formatDistance(walk.distance||walk.estimatedDistance);
@@ -1008,38 +1033,35 @@ function walkSummaryHTML(compact=false){
 function celebrateToolsVisit(){
     const panel=$('tools-walk-summary');
     if(pendingToolsVisit===null||panel.hidden||$('map-tools').hidden||document.hidden)return;
-    const visitedId=pendingToolsVisit;
     pendingToolsVisit=null;
     if(!motionOK())return;
     const count=panel.querySelector('.tools-progress-count strong');
     count?.animate([{transform:'scale(1.065)',color:'var(--walk-progress-saved)'},{transform:'scale(1)'}],
         {duration:480,easing:'ease-out'});
-    const bar=panel.querySelector('.tools-progress-bar');
-    const percent=Number(bar?.getAttribute('aria-valuenow'));
-    if(percent>0&&(walk.status==='exploring'||visitedStops.has(visitedId))){
-        const total=walk.status==='exploring'?treeData.length:currentRoute.length;
-        const start=Math.max(0,1-100/(total*percent));
-        bar.firstElementChild.animate([{transform:`scaleX(${start})`},{transform:'scaleX(1)'}],
-            {duration:480,easing:'ease-out'});
-    }
 }
 function renderWalkSummaries(){
     for(const id of ['walk-summary','tools-walk-summary']){
         const panel=$(id),compact=id==='tools-walk-summary',html=walkSummaryHTML(compact);
         // Keep focus stable while the ten-second statistics refresh runs.
         if(panel.innerHTML===html)continue;
-        const layoutChanged=compact&&(Boolean(panel.querySelector('[data-tools-finish]'))!==isSheetLayout());
-        if(!layoutChanged&&(panel.contains(document.activeElement)||compact&&panel.querySelector('.tools-progress'))){
+        if(compact){
             const doc=document.createElement('div');doc.innerHTML=html;
-            const selectors=compact?['.tools-progress-heading','.tools-progress-stats','.tools-progress-bar','.tools-progress-estimate']:['h2','.summary-grid','.summary-save','.summary-progress-bar'];
+            for(const selector of ['.tools-progress-heading','.tools-progress','.summary-actions']){
+                const current=panel.querySelector(selector),next=doc.querySelector(selector);
+                if(!current)panel.append(next);
+                else if(current.outerHTML!==next.outerHTML){
+                    const restore=current.contains(document.activeElement);
+                    current.replaceWith(next);
+                    if(restore)next.querySelector('button')?.focus({preventScroll:true});
+                }
+            }
+        }else if(panel.contains(document.activeElement)){
+            const doc=document.createElement('div');doc.innerHTML=html;
+            const selectors=['h2','.summary-grid','.summary-save','.summary-progress-bar'];
             for(const selector of selectors){
                 const current=panel.querySelector(selector),next=doc.querySelector(selector);
-                if(current&&next&&selector==='.tools-progress-bar'){
-                    for(const attr of ['aria-valuenow','aria-valuetext'])current.setAttribute(attr,next.getAttribute(attr));
-                    current.firstElementChild.style.width=next.firstElementChild.style.width;
-                }else if(current&&next&&current.outerHTML!==next.outerHTML)current.replaceWith(next);
+                if(current&&next&&current.outerHTML!==next.outerHTML)current.replaceWith(next);
                 else if(current&&!next)current.remove();
-                else if(next&&!current&&compact)panel.querySelector('.tools-progress').append(next);
                 else if(next&&!current)panel.querySelector('.summary-actions').before(next);
             }
             for(const selector of ['[data-summary-action]','[data-summary-undo]']){
@@ -1055,8 +1077,6 @@ function renderWalkSummaries(){
                     current.remove();
                 }
             }
-            const finish=panel.querySelector('[data-tools-finish]');
-            if(finish)finish.disabled=doc.querySelector('[data-tools-finish]').disabled;
         }else panel.innerHTML=html;
     }
     celebrateToolsVisit();
@@ -1355,18 +1375,13 @@ function applyWalkingPreferences(){
     document.body.classList.toggle('outdoor',walkingPreferences.outdoor);
     document.body.dataset.mapTheme=mapView.basemap;
     $('auto-centre-selection').checked=walkingPreferences.autoCentreSelection;
-    const selected={basemap:mapView.basemap,'layer-buildings':mapView.settings.buildings?'on':'off','layer-route':mapView.settings.route?'on':'off'};
+    const selected={basemap:mapView.basemap,'layer-route':mapView.settings.route?'on':'off'};
     for(const [id,value]of Object.entries(selected))for(const input of $(id).querySelectorAll('input')){
-        input.checked=input.value===value&&(id!=='basemap'||!mapView.localStyle);input.disabled=!map||mapView.contextLost||(id==='layer-buildings'&&mapView.settings.threeD);
+        input.checked=input.value===value&&(id!=='basemap'||!mapView.localStyle);input.disabled=!map||mapView.contextLost;
     }
-    $('buildings-setting').hidden=mapView.settings.threeD;
-    $('mode-3d').textContent='3D';
-    $('mode-2d').setAttribute('aria-pressed',String(!mapView.settings.threeD));
-    $('mode-3d').setAttribute('aria-pressed',String(mapView.settings.threeD));
-    const label='3D campus view';
-    $('mode-3d').setAttribute('aria-label',label);$('mode-3d').title=label;
+    $('mode-3d').setAttribute('aria-checked',String(mapView.settings.threeD));
+    $('mode-3d').title=mapView.settings.threeD?'Switch to 2D overhead view':'Switch to 3D campus view';
     $('mode-3d').disabled=!map||mapView.contextLost;
-    $('mode-2d').disabled=!map||mapView.contextLost;
     $('map-north').disabled=!map||mapView.contextLost;
 }
 function saveWalkingPreferences(){try{localStorage.setItem(WALK_PREFS_KEY,JSON.stringify(walkingPreferences));}catch{}applyWalkingPreferences();}
@@ -1558,11 +1573,9 @@ document.addEventListener('pointerdown',event=>{
     if(openUtility&&!openUtility.panel.contains(event.target)&&!openUtility.toggle.contains(event.target)&&!$('finish-walk').contains(event.target))closeUtility();
 });
 $('basemap').onchange=event=>{if(event.target.checked)mapView.setBasemap(event.target.value);};
-$('layer-buildings').onchange=event=>{if(event.target.checked)mapView.setBuildingsVisible(event.target.value==='on');};
 $('layer-route').onchange=event=>{if(event.target.checked)mapView.setRouteVisible(event.target.value==='on');};
 $('auto-centre-selection').onchange=event=>{walkingPreferences.autoCentreSelection=event.target.checked;saveWalkingPreferences();};
-$('mode-3d').onclick=()=>{if(!mapView.settings.threeD){pauseFollow();mapView.set3D(true);}};
-$('mode-2d').onclick=()=>{if(mapView.settings.threeD){pauseFollow();mapView.set3D(false);}};
+$('mode-3d').onclick=()=>{pauseFollow();mapView.set3D(!mapView.settings.threeD);};
 window.addEventListener('treewalk:mapsettings',()=>applyWalkingPreferences());
 window.addEventListener('treewalk:mapavailability',()=>applyWalkingPreferences());
 $('walk-return').onchange=event=>{

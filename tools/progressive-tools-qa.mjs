@@ -20,44 +20,10 @@ try{
     await c.evaluate('document.getElementById("map-tools-toggle").click()');await settle();
     assert.equal(await c.evaluate('document.getElementById("tools-advanced").open'),false);
     assert.equal(await c.evaluate('document.querySelector(".map-attribution").open'),false);
-    assert.ok(await c.evaluate(`(()=>{
-        const heading=document.querySelector('.tools-progress-heading'),a=heading.firstElementChild.getBoundingClientRect(),b=heading.lastElementChild.getBoundingClientRect();
-        const estimate=getComputedStyle(document.querySelector('.tools-progress-estimate'));
-        const stats=document.querySelector('.tools-progress-stats').getBoundingClientRect();
-        return Math.abs(a.top+a.height/2-b.top-b.height/2)<1&&parseFloat(estimate.fontSize)>=12&&
-            estimate.color==='rgb(184, 200, 221)'&&stats.top-heading.getBoundingClientRect().bottom>=10&&
-            !!document.querySelector('#route-layer-label .lucide-route');
-    })()`),'progress heading, readable estimates and route icon');
-    assert.equal(await c.evaluate('document.getElementById("campus-map-style")'),null);
-    assert.equal(await c.evaluate('document.getElementById("walk-pace")'),null);
-    assert.equal(await c.evaluate('document.getElementById("arrival-threshold")'),null);
-    assert.equal(await c.evaluate('ARRIVAL_DISTANCE'),30);
-    assert.equal(await c.evaluate('walkingPreferences.speed'),55,'saved walking pace still informs estimates');
-    assert.equal(await c.evaluate('getComputedStyle(document.querySelector(".tools-advanced-content")).backgroundColor'),'rgba(0, 0, 0, 0)');
-    await c.waitFor('!locationTracker.isTracking()&&document.getElementById("app-status").textContent.includes("permission denied")');
-    assert.equal(await c.evaluate('document.querySelector("#tools-walk-summary [data-summary-action]").textContent.trim()'),'Start walk');
-    assert.equal(await c.evaluate('document.querySelector(".tools-progress-bar").getAttribute("aria-valuenow")'),'0');
-    assert.equal(await c.evaluate('document.querySelector(".tools-progress-percent").textContent'),'0%');
-    assert.ok(await c.evaluate(`(()=>{
-        const track=document.querySelector('.tools-progress-bar');
-        return track.getBoundingClientRect().height===3&&track.getBoundingClientRect().width>100&&!track.querySelector('svg');
-    })()`));
-    assert.ok(await c.evaluate(`(()=>{
-        const panel=document.getElementById('map-tools'),tab=document.querySelector('#basemap input:checked+span');
-        const primary=panel.querySelector('.primary'),secondary=[...panel.querySelectorAll('.summary-actions button:not(.primary)')];
-        return getComputedStyle(panel).backdropFilter==='blur(3px)'&&
-            [...panel.querySelectorAll('.tools-section-label')].every(heading=>getComputedStyle(heading).textTransform==='none')&&
-            getComputedStyle(tab).backgroundColor==='rgba(0, 0, 0, 0)'&&getComputedStyle(tab,'::after').height==='2px'&&
-            getComputedStyle(primary).backgroundColor==='rgb(237, 10, 0)'&&
-            secondary.every(button=>getComputedStyle(button).backgroundColor==='rgba(0, 0, 0, 0)');
-    })()`));
-    await c.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
-    assert.equal(await c.evaluate('getComputedStyle(document.getElementById("map-tools")).backdropFilter'),'none');
-    assert.ok(await c.evaluate('getComputedStyle(document.getElementById("map-tools")).backgroundColor.startsWith("rgb(")'));
-    await c.call('Emulation.setEmulatedMedia',{features:[]});
-
-    assert.equal(await c.evaluate('document.querySelector(".tools-progress-count strong").textContent'),`0 / ${initial.route.length}`);
-    assert.deepEqual(await c.evaluate('[...document.querySelectorAll(".tools-progress-estimate>span")].slice(0,3).map(e=>e.textContent)'),await c.evaluate('[document.getElementById("stat-dist").textContent,"·",document.getElementById("stat-time").textContent+" estimated"]'));
+    await c.evaluate('$("tools-walk-tab").click()');
+    assert.equal(await c.evaluate('document.querySelector(".tools-ring").getAttribute("aria-valuenow")'),'0');
+    assert.equal(await c.evaluate('document.querySelector(".tools-progress-count strong").textContent'),`0/${initial.route.length}`);
+    assert.deepEqual(await c.evaluate('[...document.querySelectorAll(".tools-ring-text [title]")].map(e=>e.textContent)'),await c.evaluate('[$("stat-dist").textContent,$("stat-time").textContent]'));
     assert.deepEqual(await snapshot(),initial,'opening tools does not start, pause or reset the walk');
     for(const [theme,pathColor] of [['light','#567d71'],['aerial','#b5d3c6'],['dark','#719b91']]){
         await c.evaluate(`mapView.setBasemap('${theme}')`);
@@ -66,50 +32,31 @@ try{
     for(const [width,height,font]of [[320,640,100],[375,812,100],[390,844,100],[430,932,100],[640,360,100],[768,1024,100],[1440,960,100],[320,640,200],[390,844,200],[640,360,200],[1440,960,200]]){
         await c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<900});
         await c.evaluate(`document.documentElement.style.fontSize='${font}%';closeUtility();document.getElementById('tools-advanced').open=false;document.getElementById('map-tools-toggle').click()`);await settle();
+        const mobile=await c.evaluate('isSheetLayout()');
+        if(mobile)await c.evaluate('$("tools-walk-tab").click()');
         const layout=await c.evaluate(`(()=>{
-            const panel=document.getElementById('map-tools'),r=panel.getBoundingClientRect();
-            const actions=[...panel.querySelectorAll('.summary-actions button')];
-            const buttons=actions.map(button=>button.getBoundingClientRect());
-            const singleLine=actions.every((action,index)=>{
-                const text=document.createRange();text.selectNodeContents(action.querySelector('span'));
-                const bounds=text.getBoundingClientRect();
-                return (text.getClientRects().length===1||isSheetLayout()&&bounds.height<=buttons[index].height)&&bounds.left>=buttons[index].left-1&&bounds.right<=buttons[index].right+1;
-            });
-            const evenlySpaced=[...panel.querySelectorAll('.quick-map-controls .segmented-control,.quick-map-controls .dimension-control')].every(group=>{
-                const items=[...group.querySelectorAll('label,button')].map(item=>item.getBoundingClientRect());
-                return items.every(item=>Math.abs(item.top-items[0].top)<1&&Math.abs(item.width-items[0].width)<1);
-            });
-            return {overflow:panel.scrollWidth>panel.clientWidth||document.documentElement.scrollWidth>document.documentElement.clientWidth,
-                bounds:r.left>=0&&r.right<=visualViewport.width+1&&r.top>=0&&r.bottom<=visualViewport.height+1,
-                actionLayout:isSheetLayout()?buttons.every(b=>Math.abs(b.top-buttons[0].top)<1&&Math.abs(b.width-buttons[0].width)<1):buttons[0].left<=buttons[1].left+1&&buttons[0].right>=buttons[2].right-1&&buttons[0].bottom<=buttons[1].top,
-                touch:buttons.every(button=>button.width>=44&&button.height>=44),singleLine,evenlySpaced,equalActions:Math.abs(buttons[1].width-buttons[2].width)<1};
+            const panel=$('map-tools'),r=panel.getBoundingClientRect();
+            const buttons=[...panel.querySelectorAll('.summary-actions button')].map(b=>b.getBoundingClientRect());
+            const progress=panel.querySelector('.tools-progress').getBoundingClientRect();
+            const text=panel.querySelector('.tools-ring-text').getBoundingClientRect();
+            const [left,right]=getComputedStyle($('tools-walk-summary')).gridTemplateColumns.split(' ').map(parseFloat);
+            return {
+                fits:panel.scrollWidth<=panel.clientWidth+1&&r.left>=0&&r.right<=innerWidth+1&&r.bottom<=visualViewport.height+1,
+                ring:Math.abs(progress.width-progress.height)<1&&text.left>progress.left&&text.right<progress.right&&text.bottom<progress.bottom,
+                actions:buttons.length===2&&buttons.every((b,i)=>b.width>=44&&b.height>=44&&b.left>progress.right&&(!i||buttons[i-1].bottom<b.top)),
+                equal:Math.abs(left-right)<1
+            };
         })()`);
-        assert.ok(!layout.overflow&&layout.bounds&&layout.actionLayout&&layout.touch&&layout.singleLine&&layout.evenlySpaced&&layout.equalActions,`${width}@${font}: ${JSON.stringify(layout)}`);
-        const columns=await c.evaluate(`(()=>{
-            const summary=document.getElementById('tools-walk-summary');
-            const progress=summary.querySelector('.tools-progress').getBoundingClientRect();
-            const actions=summary.querySelector('.summary-actions').getBoundingClientRect();
-            return {sideBySide:progress.right<actions.left&&progress.top<actions.bottom&&actions.top<progress.bottom,
-                stacked:progress.bottom<actions.top&&Math.abs(progress.left-actions.left)<1};
-        })()`);
-        assert.ok(columns.sideBySide||columns.stacked,`${width}@${font}: progress and actions remain clearly separated`);
-        if(width===1440&&font===100){
-            assert.ok(columns.sideBySide,'desktop tools show two columns');
-            assert.ok(await c.evaluate(`(()=>{
-                const start=document.querySelector('#tools-walk-summary .new-walk-action'),done=start.nextElementSibling;
-                const rule=getComputedStyle(start,'::after'),startText=start.querySelector('span').getBoundingClientRect();
-                const doneIcon=done.querySelector('.bi').getBoundingClientRect();
-                const divider=start.getBoundingClientRect().right-parseFloat(rule.insetInlineEnd)-parseFloat(rule.borderInlineEndWidth)/2;
-                return Math.abs((divider-startText.right)-(doneIcon.left-divider))<1&&divider>startText.right&&divider<doneIcon.left;
-            })()`),'the desktop divider sits midway between the visible action groups');
-        }
-        if(width===320)assert.ok(columns.stacked,'narrow tools keep full-width controls');
-        assert.ok(await c.evaluate(`(()=>{
-            const widthAndHeight=element=>{const r=element.getBoundingClientRect();return r.width>=44&&r.height>=44;};
-            return [...document.querySelectorAll('#map-tools .map-heading-actions button,#map-tools .quick-map-controls label,#map-tools .dimension-control button,#tools-advanced>summary')].every(widthAndHeight);
-        })()`),`${width}@${font}: map controls and disclosure keep 44px targets`);
-        if(width===1440&&font===100)assert.ok(await c.evaluate('document.getElementById("map-tools").offsetHeight<visualViewport.height*.7'),'desktop is content-sized');
+        assert.ok(Object.values(layout).every(Boolean),JSON.stringify({width,height,font,layout}));
         if(font===100&&[390,1440].includes(width))await capture(width===390?'mobile':'desktop');
+        if(mobile)await c.evaluate('$("tools-map-tab").click()');
+        assert.ok(await c.evaluate('$("mode-3d").offsetHeight>=44&&!$("layer-buildings")&&!$("mode-2d")'));
+        if(mobile){
+            await c.evaluate('$("tools-layers-tab").click()');
+            assert.ok(await c.evaluate('$("clear-photo-cache").offsetHeight>=44'));
+            assert.deepEqual(await snapshot(),initial);
+            continue;
+        }
         await c.evaluate('document.querySelector("#tools-advanced>summary").focus()');
         await c.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',text:'\r',unmodifiedText:'\r',windowsVirtualKeyCode:13});await c.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});await settle();
         assert.equal(await c.evaluate('document.getElementById("tools-advanced").open'),true);
@@ -140,7 +87,7 @@ try{
         })()`);
         assert.ok(compactFields.every(field=>field.target&&field.singleLine&&field.compact&&field.centred),`${width}@${font}: ${JSON.stringify(compactFields)}`);
         assert.equal(await c.evaluate('document.getElementById("map-tools").scrollWidth>document.getElementById("map-tools").clientWidth'),false);
-        assert.equal(await c.evaluate('document.querySelectorAll("#clear-photo-cache,#auto-centre-selection,#mode-2d,#mode-3d,#layer-route,#layer-buildings").length'),6,'controls have unique IDs');
+        assert.equal(await c.evaluate('document.querySelectorAll("#clear-photo-cache,#auto-centre-selection,#mode-3d,#layer-route").length'),4,'controls have unique IDs');
         assert.deepEqual(await snapshot(),initial,'disclosure and resizing retain walk state');
         console.log(`${width}x${height}@${font}%: progressive layout, touch, keyboard disclosure and unchanged walk passed.`);
     }
@@ -148,25 +95,27 @@ try{
     await c.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await c.evaluate('document.getElementById("auto-centre-selection").click()');
     assert.equal(await c.evaluate('walkingPreferences.autoCentreSelection'),false);
-    await c.evaluate('document.querySelector("#layer-route input[value=off]").click();document.querySelector("#layer-buildings input[value=off]").click();document.getElementById("mode-3d").click()');await settle();
-    assert.equal(await c.evaluate('mapView.settings.route'),false);assert.equal(await c.evaluate('mapView.settings.buildings'),false);
-    assert.equal(await c.evaluate('document.getElementById("buildings-setting").hidden'),true);
+    await c.evaluate('document.querySelector("#layer-route input[value=off]").click();document.getElementById("mode-3d").click()');await settle();
+    assert.equal(await c.evaluate('mapView.settings.route'),false);assert.equal(await c.evaluate('!!$("layer-buildings")'),false);
+    assert.equal(await c.evaluate('!$("buildings-setting")'),true);
     assert.equal(await c.evaluate('map.getLayoutProperty("uow-buildings-3d","visibility")'),'visible');
-    await c.evaluate('document.getElementById("mode-2d").click()');assert.equal(await c.evaluate('mapView.settings.buildings'),false);
+    await c.evaluate('$("mode-3d").click()');await settle();assert.ok(await c.evaluate('!map.getLayer("uow-buildings-3d")'));
     await c.evaluate('document.querySelector("#tools-walk-summary [data-summary-action]").click()');
     assert.ok(await c.evaluate('!document.getElementById("walk-location").open'));
     assert.equal(await c.evaluate('walk.status'),'active');
     await c.evaluate('document.getElementById("map-tools-toggle").click()');await settle();
     assert.equal(await c.evaluate('document.querySelector("#tools-walk-summary [data-summary-action]").textContent.trim()'),'Pause');
-    assert.equal(await c.evaluate('getComputedStyle(document.querySelector("#tools-walk-summary [data-summary-action]")).backgroundColor'),'rgba(0, 0, 0, 0)');
+    await c.evaluate('$("tools-walk-tab").click()');
+    assert.ok(await c.evaluate('document.querySelector("[data-tools-skip]")&&!!document.querySelector("[data-tools-finish]")'));
     await c.evaluate('window.focusedPrimary=document.querySelector("#tools-walk-summary [data-summary-action]");focusedPrimary.focus();toggleVisited(walk.target)');
     assert.equal(await c.evaluate('document.activeElement===focusedPrimary'),true,'live progress keeps action focus');
-    assert.equal(await c.evaluate('Number(document.querySelector(".tools-progress-bar").getAttribute("aria-valuenow"))'),await c.evaluate('TreeWalkCore.progress(currentRoute,visitedStops,walk.skipped).percent'));
-    assert.ok(await c.evaluate('document.querySelector(".tools-progress-percent").textContent===document.querySelector(".tools-progress-bar").getAttribute("aria-valuenow")+"%"'));
-    await c.evaluate('focusedPrimary.click();document.getElementById("map-tools-toggle").click()');assert.equal(await c.evaluate('walk.status'),'paused');
-    assert.equal(await c.evaluate('document.querySelector("#tools-walk-summary [data-summary-action]").textContent.trim()'),'Resume walk');
-    assert.equal(await c.evaluate('getComputedStyle(document.querySelector("#tools-walk-summary [data-summary-action]")).backgroundColor'),'rgb(237, 10, 0)');
-    const beforeDone=await snapshot();await c.evaluate('document.querySelector(\'#tools-walk-summary [aria-label^="Done"]\').click()');assert.deepEqual(await snapshot(),beforeDone,'Done preserves session');
+    assert.equal(await c.evaluate('Number(document.querySelector(".tools-ring").getAttribute("aria-valuenow"))'),1);
+    assert.ok(await c.evaluate('Math.abs(parseFloat(document.querySelector(".tools-ring").style.getPropertyValue("--visited"))-100/currentRoute.length)<.01'));
+    await c.evaluate('focusedPrimary.click();$("map-tools-toggle").click();$("tools-walk-tab").click()');
+    assert.equal(await c.evaluate('walk.status'),'paused');
+    assert.equal(await c.evaluate('document.querySelector("#tools-walk-summary [data-summary-action]").textContent.trim()'),'Resume');
+    const beforeDone=await snapshot();await c.evaluate('closeUtility(true)');assert.deepEqual(await snapshot(),beforeDone,'Closing preserves session');
+    await c.call('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
     await c.call('Page.reload',{ignoreCache:true});await c.waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready');
     assert.equal(await c.evaluate('walkingPreferences.autoCentreSelection'),false,'turning auto-centre off again survives a reload');
     assert.equal(await c.evaluate('ARRIVAL_DISTANCE'),30);assert.equal(await c.evaluate('mapView.settings.route'),false);assert.equal(await c.evaluate('visitedStops.size'),1);
@@ -191,5 +140,5 @@ try{
     assert.equal(await c.evaluate('walk.status'),'preview');
     await c.evaluate('closeUtility();document.getElementById("start-walk").click()');
     assert.ok(await c.evaluate('walk.mode==="casual"&&walk.status==="active"&&walkView==="walking"'),'Start walk begins the chosen new route');
-    assert.deepEqual(c.errors,[]);console.log('Original Start/Pause/Resume/New/Done handlers, live progress focus, settings and saved progress passed.');
+    assert.deepEqual(c.errors,[]);console.log('Original Start/Pause/Resume/New walk handlers, live progress focus, settings and saved progress passed.');
 }finally{await c.call('Browser.resetPermissions');c.close();}

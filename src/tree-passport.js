@@ -145,11 +145,54 @@ const TreePassport = (() => {
         return artwork;
     }
 
+    // Draw only tree-to-tree legs. The user's GPS origin never enters a shared image.
+    function drawCampus(ctx, artwork) {
+        ctx.save();
+        ctx.translate(28, 20);
+        if (artwork) ctx.drawImage(artwork, 0, 0, 660, 440);
+        if (mapView.boundary) {
+            const [west,south,east,north] = CampusScene.bounds(mapView.boundary.geometry.coordinates);
+            const point = (lat,lng) => [660*(lng-west)/(east-west),440*(north-lat)/(north-south)];
+            const tour = currentRoute.length > 1 ? currentRoute : treeData;
+            ctx.lineCap = ctx.lineJoin = 'round';
+            for (let index=1; index<tour.length; index++) {
+                const from=tour[index-1], to=tour[index];
+                const path=walkingLeg(from,to).path;
+                if (!path?.length) continue;
+                const complete=tour===currentRoute && visitedStops.has(from.id) && visitedStops.has(to.id);
+                ctx.beginPath();
+                for (const [lat,lng] of path) ctx.lineTo(...point(lat,lng));
+                ctx.strokeStyle='#173341';
+                ctx.lineWidth=6;
+                ctx.stroke();
+                ctx.strokeStyle=complete?'#ffce60':'#ff8072';
+                ctx.lineWidth=3;
+                ctx.stroke();
+            }
+            for (const tree of [...treeData].sort((a,b)=>Number(discoveries.has(a.id))-Number(discoveries.has(b.id)))) {
+                const visited=discoveries.has(tree.id);
+                const [x,y]=point(tree.lat,tree.lng);
+                ctx.beginPath();
+                ctx.arc(x,y,visited?9:5,0,Math.PI*2);
+                ctx.fillStyle=visited?'#ffce60':'#9ad18d';
+                ctx.fill();
+                ctx.strokeStyle=visited?'#fff9dc':'#143f38';
+                ctx.lineWidth=2;
+                ctx.stroke();
+                ctx.fillStyle=visited?'#9c422d':'#347651';
+                ctx.beginPath();
+                ctx.arc(x,y,visited?4:2,0,Math.PI*2);
+                ctx.fill();
+            }
+        }
+        ctx.restore();
+    }
+
     async function createPassportImage(stamps, total) {
         const canvas = document.createElement('canvas');
         const columns = Math.min(4, stamps.length || 1);
         const rows = Math.ceil(stamps.length / columns);
-        const margin = 48, gap = 24, start = 246;
+        const margin = 48, gap = 24, start = 540;
         canvas.width = 1600;
         canvas.height = start + (rows ? rows * 304 + (rows - 1) * gap : 0) + margin;
         const ctx = canvas.getContext('2d');
@@ -158,27 +201,35 @@ const TreePassport = (() => {
             paper: style.getPropertyValue('--paper').trim(), ink: style.getPropertyValue('--ink').trim(),
             sage: style.getPropertyValue('--sage').trim()
         };
-        const [brand, postmark, ...images] = await Promise.all([
-            loadArtwork(appAsset('src/icons/app-192.png')),
+        const [campus, postmark, ...images] = await Promise.all([
+            loadArtwork(appAsset('src/icons/passport-campus.svg')),
             loadPostmark(palette.sage),
             ...stamps.map(stamp => loadArtwork(stamp.art?.photo320, stamp.art?.photo160, stamp.art?.['320'], stamp.art?.['160']))
         ]);
         ctx.fillStyle = '#101f34';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-        if (brand) ctx.drawImage(brand, margin, 67, 112, 112);
-        if (postmark) ctx.drawImage(postmark, canvas.width - 390, 51, 144, 144);
-        const titleX = brand ? 186 : margin;
+        drawCampus(ctx, campus);
+        ctx.fillStyle = '#c4cfdd';
+        ctx.font = '500 19px sans-serif';
+        ctx.fillText('Map data \u00a9 OpenStreetMap contributors   openstreetmap.org/copyright', margin, 506);
+        if (postmark) ctx.drawImage(postmark, 1380, 50, 158, 158);
+        const titleX = 742;
         ctx.fillStyle = palette.sage;
-        ctx.font = '600 28px sans-serif';
-        ctx.fillText('UOW TREE WALK', titleX, 78);
+        ctx.font = '600 29px sans-serif';
+        ctx.fillText('UOW TREE WALK', titleX, 108);
         ctx.fillStyle = '#f4f7fc';
-        ctx.font = '700 62px sans-serif';
-        ctx.fillText('Tree Passport', titleX, 147);
-        ctx.font = '500 27px sans-serif';
-        ctx.fillText(stamps.length + ' of ' + total + ' trees visited', titleX, 193);
+        ctx.font = '700 75px sans-serif';
+        ctx.fillText('Tree Passport', titleX, 190);
+        ctx.font = '500 38px sans-serif';
+        ctx.fillText(stamps.length + ' of ' + total + ' trees visited', titleX, 273);
+        ctx.font = '500 31px sans-serif';
+        ctx.fillStyle = palette.sage;
+        ctx.fillText('Families discovered   ' + $('passport-families').textContent, titleX, 349);
+        ctx.fillText('Walks completed      ' + $('passport-walks').textContent, titleX, 404);
+        ctx.fillText('Favourites                  ' + $('passport-hearts').textContent, titleX, 459);
 
         const percent = completion(stamps.length, total);
-        const cx = canvas.width - 130, cy = 123, radius = 65, top = -Math.PI / 2;
+        const cx = canvas.width - 145, cy = 361, radius = 88, top = -Math.PI / 2;
         ctx.lineWidth = 8;
         ctx.strokeStyle = '#486460';
         ctx.beginPath();

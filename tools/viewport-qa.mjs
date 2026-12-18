@@ -54,13 +54,13 @@ try{
     // Locate waits for sheet motion. Capture the baseline after its camera move.
     await c.waitFor('!map.isMoving()&&getDistance(map.getCenter().lat,map.getCenter().lng,activeTree.lat,activeTree.lng)<1');
     const initialSplit=await split();
-    assert.ok(Math.abs(initialSplit.sheet-initialSplit.viewport*.45)<1&&Math.abs(initialSplit.map-initialSplit.viewport)<=2.1);
+    assert.ok(Math.abs(initialSplit.sheet-initialSplit.viewport*.55)<1&&Math.abs(initialSplit.map-initialSplit.viewport)<=2.1);
     assert.ok(initialSplit.safe>=34&&Math.abs(initialSplit.bottom)<1&&Math.abs(initialSplit.seam-initialSplit.sheet)<=1.1);
     assert.ok(await c.evaluate('getMapPadding().top>=44'),'camera respects the top safe area');
     const grip=await c.evaluate(`(()=>{const r=dragHandleContainer.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()`);
     await c.call('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[grip]});
     let priorSheetHeight=initialSplit.sheet;
-    for(const offset of [32,120,290]){
+    for(const offset of [24,50,80]){
         await c.call('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:grip.x,y:grip.y-offset}]});
         await c.waitFor(`uiPanel.offsetHeight>${priorSheetHeight+10}`);
         const view=await split();
@@ -71,10 +71,10 @@ try{
     }
     await c.call('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await settle();
     const snapped=await split();
-    assert.ok(!snapped.dragging&&Math.abs(snapped.sheet-snapped.viewport*.85)<1&&snapped.map===initialSplit.map&&snapped.offset<1);
+    assert.ok(!snapped.dragging&&Math.abs(snapped.sheet-snapped.viewport*.65)<1&&snapped.map===initialSplit.map&&snapped.offset<1);
     await c.call('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,bottom:0,left:0,right:0}});
     await c.call('Emulation.setTouchEmulationEnabled',{enabled:false});
-    console.log('45% default, safe areas, fixed canvas through expansion and selected camera passed.');
+    console.log('55% reader, safe areas, fixed canvas through expansion and selected camera passed.');
     for(const [width,height]of [[320,640],[375,812],[390,844],[430,932],[640,360],[768,1024],[1440,960]]){
         await c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<900});
         await c.evaluate('closeUtility();showHome()');await settle();await assertCentre(`${width}: home`);
@@ -107,10 +107,10 @@ try{
         assert.equal(grid.columns,3);assert.ok(grid.values.every(y=>Math.abs(y-grid.values[0])<1));assert.ok(grid.labels.every(y=>Math.abs(y-grid.labels[0])<1));
         console.log(`${width}x${height}: free-area centre, unchanged geography, tree focus and 2×3 summary passed.`);
     }
-    await c.evaluate('document.getElementById("map-tools-toggle").click();document.querySelector("#layer-buildings input[value=off]").click();document.getElementById("mode-3d").click()');await settle();
+    await c.evaluate('document.getElementById("map-tools-toggle").click();document.getElementById("mode-3d").click()');await settle();
     assert.equal(await c.evaluate('map.getLayoutProperty("uow-buildings-3d","visibility")'),'visible');
-    assert.equal(await c.evaluate('document.getElementById("buildings-setting").hidden'),true);
-    assert.equal(await c.evaluate('mapView.settings.buildings'),false,'2D preference is retained separately');
+    assert.equal(await c.evaluate('!document.getElementById("buildings-setting")'),true);
+    assert.equal(await c.evaluate('$("mode-3d").getAttribute("aria-checked")'),'true');
     await assertCentre('3D');
     for(const mode of ['aerial','light','dark']){
         await c.evaluate(`mapView.setBasemap('${mode}')`);await c.waitFor(`mapView.ready&&mapView.basemap==='${mode}'`);await settle();
@@ -118,9 +118,9 @@ try{
         assert.equal(await c.evaluate('!!map.getLayer("uow-campus-boundary-line")'),false);
         await assertCentre(`${mode}: 3D`);
     }
-    await c.evaluate('document.getElementById("mode-2d").click()');await settle();
-    assert.equal(await c.evaluate('document.getElementById("buildings-setting").hidden'),false);
-    assert.equal(await c.evaluate('map.getLayoutProperty("uow-buildings-fill","visibility")'),'none','returning to 2D restores Off');
+    await c.evaluate('document.getElementById("mode-3d").click()');await settle();
+    assert.equal(await c.evaluate('$("mode-3d").getAttribute("aria-checked")'),'false');
+    assert.ok(await c.evaluate('!map.getLayer("uow-buildings-fill")&&!map.getLayer("uow-buildings-3d")'));
     await writeFile('.qa/viewport-tools-desktop.png',Buffer.from((await c.call('Page.captureScreenshot',{format:'png'})).data,'base64'));
     await c.evaluate('closeUtility();showWalkSummary()');
     await c.call('Emulation.setDeviceMetricsOverride',{width:375,height:812,deviceScaleFactor:1,mobile:true});await settle();
@@ -142,5 +142,5 @@ try{
         await c.evaluate('document.documentElement.style.fontSize=""');
     }
     assert.deepEqual(c.errors,[]);
-    console.log('Mandatory 3D buildings, remembered 2D preference, theme restoration, cache action and single Map Tools control passed.');
+    console.log('Mandatory 3D buildings, clean return to 2D, theme restoration, cache action and single Map Tools control passed.');
 }finally{c.close();}

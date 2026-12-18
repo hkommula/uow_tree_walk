@@ -37,7 +37,7 @@ try{
         if(width>=900)assert.ok(await c.evaluate('uiPanel.getBoundingClientRect().height<innerHeight*.6'),'desktop overview is compact');
         await c.evaluate('document.getElementById("nav-primary").click();');await settle();
         assert.equal(await c.evaluate('walkingDetailsOpen'),true,'View tree opens reading without a visit');
-        assert.equal(await c.evaluate('document.getElementById("detail-back").textContent.trim()'),'Back to walk');
+        assert.equal(await c.evaluate('document.getElementById("detail-back").title'),'Back to walk');
         assert.equal(await c.evaluate('document.getElementById("current-walk-badge").textContent'),'Quick Walk');
         await c.evaluate('document.getElementById("current-walk-badge").click();');
         assert.deepEqual(await snapshot(),state,'read-only badge does not reset the walk');
@@ -72,7 +72,7 @@ try{
     assert.equal(await c.evaluate('locationTracker.isTracking()'),false,'denied GPS stays off');
     await c.evaluate('document.getElementById("map-tools-toggle").click();document.getElementById("mode-3d").click();');await settle();
     assert.equal(await c.evaluate('mapView.settings.threeD'),true);
-    await c.evaluate('document.getElementById("mode-2d").click();closeUtility();');
+    await c.evaluate('document.getElementById("mode-3d").click();closeUtility();');
     for(const width of [320,390,1440]){
         await c.call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<900});
         await c.evaluate('document.documentElement.style.fontSize="200%";scheduleLayout();');await settle();

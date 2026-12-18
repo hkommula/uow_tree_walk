@@ -15,8 +15,10 @@ try{
     await waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready');
     await call('Page.removeScriptToEvaluateOnNewDocument',{identifier:init.identifier});
     await evaluate('mapView.useCampusStyle();showBrowser();activateTree(treeData.find(t=>t.name==="Blue Box").id)');
+    assert.ok(await evaluate('$("detail-walk").disabled'));
+    await evaluate('locationTracker.start();locationTracker.options.onLocationFound({...activeTree,accuracy:5,timestamp:Date.now()});true');
     await click('detail-walk');
-    await click('start-without-location');
+    await evaluate('locationTracker.stop()');
     assert.ok(await evaluate('isTreeNavigation()&&walk.mode==="single"&&$("detail-back").title==="Exit navigation"'));
     for(const [width,height,font] of [[390,844,100],[320,568,100],[640,360,100],[320,640,200],[800,1024,100],[1440,900,100]]){
         await call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<768});
@@ -31,7 +33,7 @@ try{
                 status:visible('nav-guidance')&&$('nav-guidance').textContent.includes('GPS off'),
                 exit:exit.width>=44&&exit.height>=44&&$('detail-back').contains(document.elementFromPoint(exit.x+exit.width/2,exit.y+exit.height/2)),
                 map:isSheetLayout()?panel.height<=innerHeight*.65+1:panel.width<innerWidth*.5,
-                details:visible('bv-'+walk.target)&&!!document.querySelector('.detail-sci').textContent&&image.height>0&&(isSheetLayout()?heart.bottom<=image.top:heart.top>=image.top),
+                details:visible('bv-'+walk.target)&&!!document.querySelector('.detail-sci').textContent&&image.height>0&&heart.bottom<=image.top,
                 compact:['walk-strip','finish-walk','walk-menu-toggle','detail-walk','detail-next','detail-previous','detail-mini-coords'].every(id=>!visible(id)),
                 fits:document.documentElement.scrollWidth<=innerWidth&&$('tree-navigation').scrollWidth<=$('tree-navigation').clientWidth+1&&document.querySelector('.detail-scroll').clientHeight>0
             };
@@ -50,7 +52,7 @@ try{
     await settle();
     await evaluate('setSheetState("peek")');
     await settle();
-    assert.ok(await evaluate('$("nav-name").offsetWidth>0&&$("nav-name").textContent===targetTree().name&&$("walk-strip").hidden'));
+    assert.ok(await evaluate('!$("tree-favourite").offsetWidth&&$("expand-reader").offsetWidth>=44&&$("peek-name").offsetWidth>0&&$("peek-name").textContent===targetTree().name&&$("walk-strip").hidden'));
     await evaluate(`locationTracker.start();window.cardFix=(offset,accuracy,age)=>{
         const target=targetTree();
         userLoc={lat:target.lat+offset,lng:target.lng,accuracy,timestamp:Date.now()-age};

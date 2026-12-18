@@ -17,7 +17,7 @@ try{
     const clear=await c.call('Page.addScriptToEvaluateOnNewDocument',{source:'localStorage.clear();localStorage.setItem("uowTreeWalkMapSettingsV1",JSON.stringify({basemap:"dark"}));'});
     await c.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
     await c.call('Page.navigate',{url:'http://127.0.0.1:8765/'});
-    await c.waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready&&map.getLayer("uow-buildings-fill")',30000);
+    await c.waitFor('typeof walkingReady!=="undefined"&&walkingReady&&mapView.ready&&map.getSource("openmaptiles")',30000);
     await c.call('Page.removeScriptToEvaluateOnNewDocument',{identifier:clear.identifier});
     await c.evaluate('document.fonts.ready.then(()=>true)');
     await c.waitFor('document.querySelector("#map-attribution-content .maplibregl-ctrl-attrib-inner")?.dataset.initialised');
@@ -26,7 +26,7 @@ try{
     await c.call('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowUp',code:'ArrowUp',windowsVirtualKeyCode:38});
     assert.equal(await c.evaluate('sheetState'),'expanded');
     await c.evaluate('setSheetState("half");');
-    await c.waitFor('map.queryRenderedFeatures({layers:["uow-buildings-fill"]}).length>0',30000);
+    assert.ok(await c.evaluate('!map.getLayer("uow-buildings-fill")&&!map.getLayer("uow-buildings-3d")'));
     await c.evaluate('new Promise(r=>setTimeout(r,600))');
     await capture('home-phone');
     await c.evaluate('startWalking();');await settle();await capture('next-stop-phone');
@@ -36,7 +36,7 @@ try{
     await c.evaluate('pauseWalking();showBrowser();');await settle();await capture('browse-phone');
     assert.ok(await c.evaluate('document.querySelector("img.card-thumb").currentSrc.includes("-photo-")'));
     await c.evaluate('showHome();mapView.set3D(true,false);');await settle();
-    assert.ok(await c.evaluate('map.queryRenderedFeatures({layers:["uow-buildings-3d"]}).length>0'));
+    await c.waitFor('map.queryRenderedFeatures({layers:["uow-buildings-3d"]}).length>0',30000);
     await capture('3d-phone');
     await c.evaluate('mapView.set3D(false,false);mapView.setBasemap("aerial");');
     await c.waitFor('mapView.ready&&mapView.basemap==="aerial"&&map.getSource("nsw-imagery")');

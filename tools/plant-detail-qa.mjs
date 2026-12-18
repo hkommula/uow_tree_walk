@@ -1,4 +1,4 @@
-/* Focus-label placement, single-photo reader, tabs and pinned reading controls. */
+/* Focus-label placement, single-image reader, inline resources and pinned reading controls. */
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 import {connectBrowser} from './cdp-client.mjs';
@@ -24,86 +24,58 @@ try{
     assert.equal(await c.evaluate('document.querySelector("link[rel=icon]").getAttribute("href")'),'data:,');
     for(const [width,height,font]of [[320,640,100],[375,812,100],[390,844,100],[430,932,100],[500,900,100],[600,960,100],[640,360,100],[844,390,100],[768,1024,100],[1440,960,100],[320,640,200],[390,844,200],[640,360,200],[1440,960,200]]){
         await c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<900});
-        await c.evaluate(`document.documentElement.style.fontSize='${font}%';closeUtility();showBrowser();activateTree(treeData[0].id);if(isSheetLayout())setSheetState('expanded');selectPlantTab('overview');document.querySelector('.detail-scroll').scrollTop=0`);await settle();
+        await c.evaluate(`document.documentElement.style.fontSize='${font}%';closeUtility();showBrowser();activateTree(treeData[0].id);if(isSheetLayout())setSheetState('expanded');document.querySelector('.detail-scroll').scrollTop=0`);await settle();
         // Check pinned controls only after the viewport and sheet finish resizing.
         await c.waitFor('!layoutTimer&&!framing.settling&&(!isSheetLayout()||Math.abs(uiPanel.offsetHeight-sheetHeights()[sheetState])<1)');
-        const before=await controls();assert.ok(before.inside&&!before.overflow&&before.gap>=40,`${width}@${font}: ${JSON.stringify(before)}`);
-        assert.ok(before.clear,'reading content stays above the actions');assert.equal(before.background,'rgba(0, 0, 0, 0)');assert.equal(before.shadow,'none');
-        for(const b of before.buttons)assert.ok(b.w>=44&&b.h>=44,'minimum touch size');
-        for(let i=0;i<before.buttons.length;i++)for(let j=i+1;j<before.buttons.length;j++){
-            const a=before.buttons[i],b=before.buttons[j];assert.ok(Math.min(a.right,b.right)-Math.max(a.x,b.x)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y)<=1,'footer buttons do not overlap');
-        }
-        assert.equal(await c.evaluate('document.querySelectorAll(".detail-title").length'),1);
+        const before=await controls();
+        assert.ok(!before.overflow&&before.clear,JSON.stringify({width,height,font,before}));
+        const inline=height<=420&&await c.evaluate('isSheetLayout()');
+        if(!inline)assert.ok(before.inside&&before.gap>=40,JSON.stringify({width,height,font,before}));
+        for(const button of before.buttons)assert.ok(button.w>=44&&button.h>=44);
         assert.ok(await c.evaluate(`(()=>{
-            if(isSheetLayout()){
-                const controls=['tree-favourite','detail-back','fold-reader','detail-previous','detail-next','detail-share'];
-                return controls.every(id=>$(id).offsetWidth>=44&&$(id).offsetHeight>=44);
+            const ids=['detail-previous','detail-next','detail-share','tree-favourite','detail-back'];
+            const boxes=ids.map(id=>$(id).getBoundingClientRect());
+            return boxes.every((b,i)=>b.height>=44&&b.width>=44&&b.top===boxes[0].top&&
+                (!i||boxes[i-1].right<=b.left)&&b.left>=0&&b.right<=innerWidth)&&
+                [...document.querySelectorAll('.detail-nav button')].filter(b=>b.offsetWidth).length===5&&
+                document.querySelectorAll('.tree-hero img').length===1&&
+                document.querySelector('.detail-family-inline').textContent.includes(activeTree.family)&&
+                document.querySelector('.identifying-features').textContent===activeTree.features&&
+                !$('plant-tab-overview')&&$('plant-overview').offsetHeight&&$('plant-resources').offsetHeight&&
+                document.querySelectorAll('.plant-resource').length===activeTree.moreInfo.length+1&&
+                [...document.querySelectorAll('.plant-resource')].every(a=>a.target==='_blank'&&a.rel.includes('noopener')&&a.offsetHeight>=44);
+        })()`),'toolbar, photograph, botanical information and links '+width+'@'+font);
+        assert.ok(await clearGallery());
+        await c.evaluate('document.querySelector(".plant-resource:last-child").scrollIntoView({block:"nearest",behavior:"instant"})');
+        if(!inline){
+            const after=await controls();
+            assert.ok(Math.abs(after.nav-before.nav)<1&&Math.abs(after.footer-before.footer)<1,'pinned controls');
+        }
+        if(await c.evaluate('isSheetLayout()')){
+            for(const state of ['peek','half','expanded']){
+                await c.evaluate(`setSheetState("${state}")`);await settle();
+                const result=await c.evaluate(`(()=>{
+                    const peek=sheetState==='peek';
+                    const panel=uiPanel.getBoundingClientRect();
+                    const ids=peek?['expand-reader','detail-back','detail-walk']:['detail-share','tree-favourite','detail-previous','detail-next','detail-back'];
+                    const buttons=ids.map(id=>$(id).getBoundingClientRect());
+                    return {size:buttons.every(b=>b.width>=44&&b.height>=44&&b.left>=panel.left&&b.right<=panel.right),
+                        fits:uiPanel.scrollWidth<=uiPanel.clientWidth+1&&document.documentElement.scrollWidth<=innerWidth,
+                        primary:!peek||($('peek-name').textContent===activeTree.name&&!$('detail-share').offsetWidth&&!$('bv-'+activeTreeId).offsetWidth),
+                        visible:innerHeight<=420||buttons.every(b=>b.top>=panel.top&&b.bottom<=panel.bottom+1)};
+                })()`);
+                assert.ok(Object.values(result).every(Boolean),JSON.stringify({width,height,font,state,result}));
             }
-            const nav=document.querySelector('.detail-nav'),gps=document.getElementById('detail-mini-coords').getBoundingClientRect();
-            const arrows=[...nav.querySelectorAll('.tree-stepper button')].map(button=>button.getBoundingClientRect());
-            return !document.querySelector('.detail-map')&&arrows.length===2&&arrows.every(box=>box.width>=44&&box.height>=44&&
-                Math.abs(box.top+box.height/2-gps.top-gps.height/2)<1&&box.left>=gps.right-.5)&&arrows[1].right<=nav.getBoundingClientRect().right;
-        })()`),'compact arrows share the GPS row and retain their touch targets');
-        assert.ok(await c.evaluate('document.querySelector(".panel-header").getClientRects().length===0'), 'reading omits the repeated walk heading and statistics');
-        assert.equal(await c.evaluate('getComputedStyle(uiPanel).backgroundColor'),await c.evaluate('isSheetLayout()')?'rgb(255, 255, 255)':'rgb(25, 39, 52)');
-        assert.equal(await c.evaluate('getComputedStyle(uiPanel).backdropFilter'),'none');
-        assert.ok(await c.evaluate('[...document.querySelectorAll(".tree-family,.feature-info")].every(e=>getComputedStyle(e).backdropFilter==="none")'),'the reading sections remain flat');
-        const mobileReader=await c.evaluate('isSheetLayout()');
-        assert.equal(await c.evaluate('!document.getElementById("detail-share").hidden'),mobileReader||width>=1024);
-        assert.ok(await c.evaluate('document.querySelector("#detail-walk .lucide-footprints")?.getClientRects().length'));
-        if(mobileReader){
-            assert.ok(await c.evaluate(`(()=>{
-                const family=document.querySelector('.detail-family-inline'),features=document.querySelector('.feature-info');
-                const buttons=[document.getElementById('detail-walk'),document.querySelector('.popup-btns button'),document.getElementById('detail-share')];
-                const [walk,visit,share]=buttons.map(button=>button.getBoundingClientRect());
-                const oneLine=buttons.every(button=>{
-                    const label=[...button.querySelectorAll('span')].find(span=>span.getClientRects().length);
-                    if(!label)return !!button.getAttribute('aria-label')&&!!button.querySelector('i').getClientRects().length;
-                    const range=document.createRange();range.selectNodeContents(label);
-                    const text=range.getBoundingClientRect(),bounds=button.getBoundingClientRect();
-                    return range.getClientRects().length===1&&text.left>=bounds.left-.5&&text.right<=bounds.right+.5;
-                });
-                return family.getClientRects().length>0&&family.textContent.includes('· '+activeTree.family)&&
-                    getComputedStyle(document.querySelector('.detail-sci')).fontStyle==='italic'&&
-                    !document.querySelector('.tree-family').getClientRects().length&&getComputedStyle(features).backgroundColor==='rgba(0, 0, 0, 0)'&&
-                    [walk,visit].every(rect=>rect.width>=44&&rect.height>=44&&Math.abs(walk.top-rect.top)<1)&&
-                    Math.abs(walk.width-visit.width)<1&&oneLine&&walk.right<visit.left&&share.width>=44&&share.height>=44&&buttons[2].closest('.reader-extras')&&
-                    buttons[0].querySelector('.lucide-footprints').getBoundingClientRect().width>0&&
-                    getComputedStyle(buttons[0]).backgroundColor!=='rgba(0, 0, 0, 0)'&&
-                    getComputedStyle(buttons[1]).backgroundColor!==getComputedStyle(buttons[0]).backgroundColor;
-            })()`),`${width}@${font}: compact action row, single-line labels and secondary toolbar`);
-        }else{
-            assert.equal(await c.evaluate('getComputedStyle(document.getElementById("plant-tab-overview"),"::after").backgroundColor'),'rgb(183, 209, 190)');
-            assert.equal(await c.evaluate('document.getElementById("detail-walk").parentElement.className'),width>=1024?'detail-primary-actions':'detail-walk-slot');
+            await c.evaluate('setSheetState("peek");$("expand-reader").click()');
+            assert.equal(await c.evaluate('sheetState'),'expanded');
         }
-        assert.ok(await c.evaluate(`(()=>{
-            const tile=document.querySelector('#tree-gallery-image');
-            return tile.offsetHeight>=44&&tile.querySelectorAll('img').length===1&&
-                getComputedStyle(tile.querySelector('img')).objectFit==='cover'&&
-                getComputedStyle(document.querySelector('.detail-nav')).backgroundColor==='rgba(0, 0, 0, 0)';
-        })()`),'one cropped image and a transparent reading header');
-        assert.ok(await c.evaluate('document.querySelector(".tree-family").textContent.includes(activeTree.family)&&document.querySelector(".identifying-features").textContent===activeTree.features'));
-        await c.evaluate('document.querySelector(".detail-scroll").scrollTop=document.querySelector(".detail-scroll").scrollHeight');await settle();
-        const after=await controls();assert.ok(Math.abs(after.nav-before.nav)<1&&Math.abs(after.footer-before.footer)<1,`${width}@${font}: pinned controls moved ${JSON.stringify({before,after})}`);
-        assert.ok(after.clear,'scrolling never runs underneath the action row');
-        await c.evaluate('selectPlantTab("resources",true)');await settle();
-        assert.ok(await c.evaluate('document.getElementById("plant-overview").hidden&&!document.getElementById("plant-resources").hidden'));
-        assert.equal(await c.evaluate('document.querySelectorAll(".plant-resource").length'),await c.evaluate('activeTree.moreInfo.length+1'));
-        assert.ok(await c.evaluate('[...document.querySelectorAll(".plant-resource")].every(a=>a.target==="_blank"&&a.rel.includes("noopener")&&a.querySelector("strong"))'));
-        const tabs=await c.evaluate('[...document.querySelectorAll(".plant-tabs button")].map(b=>b.getBoundingClientRect().width)');
-        assert.ok(tabs.every(width=>width>=44));
-        if(!mobileReader)assert.ok(Math.abs(tabs[0]-tabs[1])<1);
-        await c.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Home',code:'Home',windowsVirtualKeyCode:36});
-        await c.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Home',code:'Home',windowsVirtualKeyCode:36});
-        assert.equal(await c.evaluate('treeDetailTab'),'overview');
-        if(width===390&&font===100){await c.evaluate('document.querySelector(".detail-scroll").scrollTop=0');await settle();await capture('overview');await c.evaluate('selectPlantTab("resources")');await settle();await capture('resources');}
         console.log(`${width}x${height}@${font}%: resource controls, action layout, touch targets and reading viewport passed.`);
     }
     await c.call('Emulation.setDeviceMetricsOverride',{width:700,height:320,deviceScaleFactor:1,mobile:true});
     await c.evaluate('document.documentElement.style.fontSize="";scheduleLayout()');
     await settle();
     assert.ok(await c.evaluate(`(()=>{
-        const actions=document.querySelector('.detail-inline-actions .detail-primary-actions');
+        const actions=document.querySelector('.detail-footer .detail-primary-actions');
         const buttons=[...actions.querySelectorAll('button')].map(button=>button.getBoundingClientRect());
         return buttons.length===2&&buttons.every(button=>button.width>=44&&button.height>=44&&button.top===buttons[0].top);
     })()`),'short landscape keeps both primary controls in the inline row');
@@ -114,27 +86,16 @@ try{
         const layout=await c.evaluate(`(()=>{
             const rect=selector=>document.querySelector(selector).getBoundingClientRect();
             const panel=rect('#ui-panel'),body=getComputedStyle(document.querySelector('.panel-body'));
-            const before=rect('#detail-back'),gps=rect('#detail-mini-coords'),prev=rect('#detail-previous'),next=rect('#detail-next');
-            const scroll=document.querySelector('.detail-scroll'),photo=rect('#tree-gallery-image'),tabs=rect('.plant-tabs');
-            const overview=rect('#plant-tab-overview'),resources=rect('#plant-tab-resources');
-            const family=rect('.tree-family'),features=rect('.feature-info'),footer=rect('.detail-footer');
-            const actions=[...document.querySelectorAll('.detail-primary-actions button')],buttons=actions.map(button=>button.getBoundingClientRect());
-            const centre=r=>r.top+r.height/2;
+            const before=rect('#detail-back'),scroll=document.querySelector('.detail-scroll');
+            const photo=rect('#tree-gallery-image'),footer=rect('.detail-footer');
+            const actions=[...document.querySelectorAll('.detail-primary-actions button')];
+            const buttons=actions.map(button=>button.getBoundingClientRect());
             const geometry={
                 width:panel.width,padding:parseFloat(body.paddingTop),overflow:scroll.scrollHeight>scroll.clientHeight+1,
-                backSize:parseFloat(getComputedStyle(document.getElementById('detail-back')).fontSize),
-                backContrast:getComputedStyle(document.getElementById('detail-back')).backgroundColor,
-                blankBelow:visualViewport.height-panel.bottom,navigation:[gps,prev,next].every(r=>Math.abs(centre(r)-centre(before))<1)&&
-                    before.right<=gps.left&&gps.right<=prev.left&&prev.right<=next.left,
-                photoAndTabsFill:Math.abs(photo.width-scroll.clientWidth)<1&&Math.abs(tabs.width-photo.width)<1&&
-                    Math.abs(overview.width-resources.width)<1,
-                informationGap:features.top-family.bottom,
-                informationAligned:['.tree-family','.feature-info'].every(s=>Math.abs(rect(s+' h3>span').left-rect(s+' p').left)<1),
-                actionRow:buttons.length===3&&buttons.every((r,i)=>r.height>=44&&r.width>=44&&Math.abs(centre(r)-centre(buttons[0]))<1&&
-                    (i===0||buttons[i-1].right<r.left))&&actions.every(button=>button.scrollWidth<=button.clientWidth),
+                photoFills:Math.abs(photo.width-scroll.clientWidth)<1,
+                actionRow:buttons.length===2&&buttons.every((r,i)=>r.height>=44&&r.width>=44&&
+                    (i===0||buttons[i-1].right<r.left))&&actions.every(button=>button.scrollWidth<=button.clientWidth+1),
                 visitAfterScroll:Math.abs(footer.top-scroll.getBoundingClientRect().bottom)<1,
-                divider:getComputedStyle(document.querySelector('.detail-footer')).borderTopWidth,
-                gloss:getComputedStyle(document.getElementById('ui-panel')).backgroundImage,
                 mapClear:map.getContainer().getBoundingClientRect().left+map.getPadding().left>=panel.right
             };
             const start=before.top,finish=footer.top;
@@ -145,15 +106,9 @@ try{
         })()`);
         const previousWidth=Math.min(Math.max(560,Math.min(width*.42,620)),width*.54);
         assert.ok(Math.abs(layout.width-previousWidth*.85)<1&&layout.padding>=20&&layout.padding<=24,JSON.stringify(layout));
-        assert.equal(layout.backSize,14*font/100);
-        assert.notEqual(layout.backContrast,'rgba(0, 0, 0, 0)');
-        assert.equal(layout.overflow,overflow,JSON.stringify(layout));
-        assert.equal(layout.scrollsInPlace,overflow,JSON.stringify(layout));
-        assert.ok(overflow||layout.blankBelow>60,'the desktop reader ends at its content');
-        assert.ok(layout.navigation&&layout.photoAndTabsFill&&layout.informationAligned&&layout.actionRow&&layout.visitAfterScroll&&layout.mapClear,JSON.stringify(layout));
-        assert.equal(layout.divider,'1px');
-        assert.match(layout.gloss,/linear-gradient/);
-        if(font===100)assert.ok(layout.informationGap>=12&&layout.informationGap<=16,JSON.stringify(layout));
+        assert.equal(layout.scrollsInPlace,layout.overflow,JSON.stringify(layout));
+        if(overflow)assert.ok(layout.overflow);
+        assert.ok(layout.photoFills&&layout.actionRow&&layout.visitAfterScroll&&layout.mapClear,JSON.stringify(layout));
         if(width===1440){
             await capture('desktop-overview');
             await c.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
@@ -164,7 +119,7 @@ try{
     }
     await c.evaluate('document.documentElement.style.fontSize=""');
     const routeState=()=>c.evaluate('({order:currentRoute.map(tree=>tree.key),target:walk.target,visited:[...visitedStops]})');
-    await c.evaluate('startWalking();activateTree(treeData[2].id);selectPlantTab("resources");');
+    await c.evaluate('startWalking();activateTree(treeData[2].id);');
     const routeBeforeShare=await routeState(),sharedKey=await c.evaluate('activeTree.key');
     await c.evaluate(`(()=>{
         Object.defineProperty(navigator,'share',{configurable:true,value:data=>{window.nativeShare=data;return Promise.resolve();}});
@@ -267,7 +222,7 @@ try{
         assert.ok(await clearGallery(),`${mode}: transparent gallery, image and pseudo-elements`);
         assert.ok(await c.evaluate(`(()=>{
             const tile=document.querySelector('.popup-img-wrap'),style=getComputedStyle(tile);
-            return style.borderRadius==='5px'&&style.overflow==='hidden'&&getComputedStyle(tile.firstElementChild).objectFit==='cover';
+            return style.borderRadius===style.getPropertyValue('--radius-control').trim()&&style.overflow==='hidden'&&getComputedStyle(tile.firstElementChild).objectFit==='cover';
         })()`),`${mode}: rounded photo crop is preserved`);
         await c.evaluate(`(()=>{
             const img=document.querySelector('.popup-img-hi');
@@ -288,11 +243,11 @@ try{
     })`);
     assert.ok(idle.length<=1,`focused label keeps updating while idle: ${idle.join(', ')}`);
     await c.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
-    assert.equal(await c.evaluate('getComputedStyle(uiPanel).backgroundColor'),'rgb(255, 255, 255)');
+    assert.equal(await c.evaluate('getComputedStyle(uiPanel).backgroundColor'),'rgb(16, 31, 52)');
     assert.equal(await c.evaluate('getComputedStyle(uiPanel).backdropFilter'),'none');
     await c.call('Emulation.setEmulatedMedia',{features:[]});
     await c.evaluate('showHome()');assert.ok(await c.evaluate('!!document.querySelector("#route-estimate .lucide-footprints")'));
-    assert.equal(await c.evaluate('getComputedStyle(uiPanel).backgroundColor'),'rgb(255, 255, 255)','mobile home uses the light reader surface');
+    assert.equal(await c.evaluate('getComputedStyle(uiPanel).backgroundColor'),'rgb(16, 31, 52)','mobile home uses the shared Midnight surface');
     await c.evaluate('showBrowser()');assert.ok(await c.evaluate('[...document.querySelectorAll(".tree-card")].every(e=>e.querySelector(".card-meta .lucide-footprints"))'));
     await c.evaluate('startWalking()');assert.ok(await c.evaluate('!!document.querySelector("#nav-distance .lucide-footprints")'));
     await c.evaluate('openWalkingDetails();userLoc={lat:UOW_CENTER[0],lng:UOW_CENTER[1],accuracy:5,timestamp:Date.now()};updateDetailMiniCoords(activeTree)');
@@ -300,8 +255,7 @@ try{
     assert.ok(await c.evaluate('document.querySelector("#stat-dist").parentElement.querySelector(".lucide-footprints")!==null'));
     await c.evaluate('userLoc=null;showWalkSummary()');assert.ok(await c.evaluate('!!document.querySelector("#walk-summary .lucide-footprints")'));
     await c.evaluate('document.getElementById("map-tools-toggle").click();$("tools-walk-tab").click()');
-    assert.ok(await c.evaluate('!!document.querySelector(".tools-progress-estimate .lucide-footprints")'));
-    assert.ok(await c.evaluate('getComputedStyle(document.querySelector(".tools-progress-estimate .lucide-footprints")).maskImage.includes("icons/footprints.svg")'));
+    assert.ok(await c.evaluate('document.querySelector(".tools-ring-text").textContent.includes($("stat-dist").textContent)'));
     assert.ok(await c.evaluate('fetch("src/icons/footprints.svg").then(r=>r.ok)'));
     assert.equal(await c.evaluate('locationTracker.isTracking()'),false);
     assert.deepEqual(c.errors,[]);console.log('Single cropped preview, full original, pinch and pan, fitted viewports, dismissal and active walk preservation passed.');

@@ -19,7 +19,7 @@ const localShell = [
     ...['Montserrat.woff', 'Montserrat-Italic.woff', 'Montserrat Medium/0-255.pbf', 'Montserrat Medium/256-511.pbf',
         'Montserrat Medium/8192-8447.pbf'].map(name => 'src/fonts/' + name),
     ...['footprints.svg', 'chevron-down.svg', 'x.svg', 'route.svg', 'tree-pine.svg', 'circle.svg', 'circle-minus.svg',
-        'circle-check.svg', 'herbarium.svg', 'app-192.png', 'app-512.png'].map(name => 'src/icons/' + name)
+        'circle-check.svg', 'herbarium.svg', 'passport-campus.svg', 'app-192.png', 'app-512.png'].map(name => 'src/icons/' + name)
 ];
 const localURLs = new Set(localShell.map(urlFor));
 const immutable = /^_assets\/[a-f0-9]{64}\//;

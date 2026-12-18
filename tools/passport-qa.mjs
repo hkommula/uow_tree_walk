@@ -30,6 +30,7 @@ try {
     await click('#open-passport');
     assert.ok(await evaluate('$("tree-passport").open && $("passport-progress").getAttribute("aria-valuenow")==="0" && $("passport-count").textContent==="0 / "+treeData.length'));
     assert.equal(await evaluate('document.activeElement.id'), 'close-passport');
+    assert.equal(await evaluate('getComputedStyle(document.querySelector(".passport-ring-fill")).visibility'), 'hidden');
     assert.equal(await evaluate(`(async()=>{
         await $('share-passport').onclick();
         const image=await createImageBitmap(await fetch($('passport-download').href).then(response=>response.blob()));
@@ -37,7 +38,7 @@ try {
         image.close();
         await $('share-passport').onclick();
         return height;
-    })()`),294,'empty passport exports its progress without empty stamp cells');
+    })()`),588,'empty passport exports its progress without empty stamp cells');
     const id = await evaluate('Number(document.querySelector(".passport-tree").dataset.id)');
     await click('.passport-tree');
     assert.equal(await evaluate('activeTreeId'), id);
@@ -112,7 +113,7 @@ try {
         const ctx=preview.getContext('2d');
         ctx.drawImage(bitmap,0,0);
         const hasArtwork=(x,y,w,h)=>ctx.getImageData(x,y,w,h).data.some((channel,index)=>index%4===0&&channel>100);
-        const info={appLogo:hasArtwork(48,67,112,112),stampLogo:hasArtwork(1210,51,144,144),
+        const info={campus:hasArtwork(210,120,320,90),stampLogo:hasArtwork(1380,50,158,158),
             width:bitmap.width,height:bitmap.height,type:blob.type,name:window.sharedPassport.name,
             count:$('passport-count').textContent,download:link.download};
         bitmap.close();
@@ -124,10 +125,10 @@ try {
         await $('share-passport').onclick();
         return info;
     })()`);
-    assert.deepEqual(exportInfo,{appLogo:true,stampLogo:true,width:1600,height:598,type:'image/png',name:'UOW-Tree-Walk-Passport.png',
+    assert.deepEqual(exportInfo,{campus:true,stampLogo:true,width:1600,height:892,type:'image/png',name:'UOW-Tree-Walk-Passport.png',
         count:await evaluate('"2 / "+treeData.length'),download:'UOW-Tree-Walk-Passport.png',fallback:true});
     console.log('PNG export, prepared file sharing and download fallback passed.');
-    for (const [width, height, zoom] of [[320,568,100],[390,844,100],[667,375,100],[768,1024,100],
+    for (const [width, height, zoom] of [[320,568,100],[375,812,100],[390,844,100],[430,932,100],[667,375,100],[768,1024,100],
         [1440,900,100],[320,568,200],[640,360,200],[1440,900,200]]) {
         await resize(width, height, zoom);
         const result = await evaluate(`(()=>{
@@ -139,18 +140,34 @@ try {
             const ring=$('passport-progress').getBoundingClientRect();
             const metrics=dialog.querySelector('.passport-bar .passport-metrics');
             const stats=[...metrics.children].map(stat=>stat.getBoundingClientRect());
+            const bar=dialog.querySelector('.passport-bar');
+            const brand=dialog.querySelector('.passport-brand');
+            const top=dialog.querySelector('.passport-heading');
+            const arc=dialog.querySelector('.passport-ring-fill');
+            const compact=dialog.clientWidth<=520;
+            const labelFits=label=>{
+                const range=document.createRange();
+                range.selectNode(label.firstChild);
+                const text=range.getBoundingClientRect(), cell=label.parentElement.getBoundingClientRect();
+                return range.getClientRects().length===1&&text.left>=cell.left-1&&text.right<=cell.right+1;
+            };
             const hits=controls.filter(b=>b.offsetHeight<44||b.offsetWidth<44||b.scrollWidth>b.clientWidth+1);
             const last=controls.at(-1);
             last.scrollIntoView({block:'end',behavior:'instant'});
             const r=last.getBoundingClientRect();
             return {inside:box.left>=0&&box.top>=0&&box.right<=innerWidth+1&&box.bottom<=innerHeight+1,
                 statColumns:stats.length===3&&stats.every(stat=>stat.top>=ring.bottom&&stat.top===stats[0].top&&Math.abs(stat.width-stats[0].width)<1),
-                separateLogo:logo.width>0&&logo.bottom<heading.top&&heading.right<ring.left,
+                separateLogo:logo.width>0&&logo.bottom<heading.top&&heading.right<=ring.left&&metrics.scrollWidth<=metrics.clientWidth+1,
+                compactHeader:!compact||(Math.abs(brand.offsetWidth/(brand.offsetWidth+top.offsetWidth)-.32)<.01&&
+                    getComputedStyle(brand).borderInlineEndWidth==='1px'&&
+                    bar.offsetHeight<100&&top.scrollWidth<=top.clientWidth&&[...metrics.querySelectorAll('dt')].every(labelFits)),
+                arc:arc.getTotalLength()>89&&arc.getTotalLength()<90&&getComputedStyle(arc).strokeLinecap==='round'&&
+                    getComputedStyle(arc).strokeWidth==='3px',
                 overflow:body.scrollWidth>body.clientWidth+1,controls:hits.map(b=>b.textContent.trim()),
                 reachable:last.contains(document.elementFromPoint(r.left+r.width/2,r.bottom-10)),
                 close:$('close-passport').contains(document.elementFromPoint(close.left+22,close.top+22))};
         })()`);
-        assert.deepEqual(result, {inside:true,statColumns:true,separateLogo:true,overflow:false,controls:[],reachable:true,close:true}, width+'@'+zoom+' '+JSON.stringify(result));
+        assert.deepEqual(result, {inside:true,statColumns:true,separateLogo:true,compactHeader:true,arc:true,overflow:false,controls:[],reachable:true,close:true}, width+'@'+zoom+' '+JSON.stringify(result));
     }
     await resize(390, 844);
     await evaluate('document.querySelectorAll(".passport-tree")[20].scrollIntoView({block:"center",behavior:"instant"})');
@@ -168,13 +185,13 @@ try {
         await $('share-passport').onclick();
         const image=await createImageBitmap(await fetch($('passport-download').href).then(response=>response.blob()));
         const rows=Math.ceil(treeData.length/4);
-        const full=progress.getAttribute('aria-valuenow')==='100'&&image.width===1600&&image.height===294+rows*304+(rows-1)*24;
+        const full=progress.getAttribute('aria-valuenow')==='100'&&image.width===1600&&image.height===588+rows*304+(rows-1)*24;
         image.close();
         $('tree-passport').close();
         return full;
     })()`),'full collection exports every earned stamp and 100 percent progress');
     assert.deepEqual(errors, []);
-    console.log('Eight layouts, enlarged text, touch targets, scroll restoration and Escape passed.');
+    console.log('Ten layouts, enlarged text, touch targets, scroll restoration and Escape passed.');
 } finally {
     await call('Browser.resetPermissions');
     close();

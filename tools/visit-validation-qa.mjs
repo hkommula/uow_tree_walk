@@ -29,15 +29,28 @@ try{
     assert.ok(await evaluate('!testingVisits&&visit().disabled'));
     await evaluate('toggleVisited(activeTree.id)');
     assert.equal(await evaluate('discoveries.size'),0);
+    assert.ok(await evaluate('$("detail-walk").disabled&&$("walk-availability").textContent.includes("Enable location")'));
+    await evaluate(`{
+        const [west,south,east,north]=CampusScene.bounds(mapView.boundary.geometry.coordinates);
+        window.outsideFix={lat:north-.00005,lng:west+.00005,accuracy:5,timestamp:Date.now()-14000};
+        locationTracker.options.onLocationFound(outsideFix);
+        walkToTree(activeTreeId);
+    }`);
+    assert.ok(await evaluate('!CampusScene.contains([outsideFix.lng,outsideFix.lat],mapView.boundary.geometry)&&$("detail-walk").disabled&&$("walk-availability").textContent.includes("campus")&&walk.status==="preview"'));
+    await evaluate('sendFix(5,75,12000)');
+    assert.ok(await evaluate('$("detail-walk").disabled&&$("walk-availability").textContent.includes("accurate")'));
     await evaluate('sendFix(5,40,10000)');
+    assert.ok(await evaluate('!$("detail-walk").disabled&&$("walk-availability").textContent===""'));
     assert.ok(await evaluate('visit().disabled&&visit().textContent.includes("Weak GPS")'));
     await evaluate('sendFix(85,5,8000)');
     assert.ok(await evaluate('visit().disabled&&visit().textContent.includes("55 m to go")&&$("visit-distance").textContent.includes("85 m")'));
     await evaluate('sendFix(25,5,6000)');
     assert.ok(await evaluate('!visit().disabled&&!discoveries.size'));
-    await evaluate('userLoc.timestamp=Date.now()-16000;visit().click()');
+    await evaluate('userLoc.timestamp=Date.now()-16000;walkToTree(activeTreeId);visit().click()');
     assert.equal(await evaluate('discoveries.size'),0,'recheck fix at click time');
+    assert.ok(await evaluate('walk.status==="preview"&&$("detail-walk").disabled'));
     await evaluate('sendFix(20,4,3000);visit().click();deny()');
+    assert.ok(await evaluate('$("detail-walk").disabled'));
     assert.ok(await evaluate('discoveries.size===1&&!visit().disabled'));
     await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
     assert.ok(await evaluate(`(()=>{
@@ -64,16 +77,14 @@ try{
         })()`),'home '+w);
         await evaluate('activateTree(treeData.slice().sort((a,b)=>b.name.length-a.name.length)[0].id,{locate:true})');
         await settle();
-        assert.ok(await evaluate('!$("plant-tab-overview").offsetHeight&&$("detail-walk").offsetHeight>=44&&visit().offsetHeight>=44&&$("tree-favourite").closest(".detail-nav")!==null&&uiPanel.scrollWidth<=uiPanel.clientWidth+1'),'reader '+w);
+        assert.ok(await evaluate('!$("plant-tab-overview")&&$("detail-walk").offsetHeight>=44&&visit().offsetHeight>=44&&$("tree-favourite").closest(".detail-nav")!==null&&uiPanel.scrollWidth<=uiPanel.clientWidth+1'),'reader '+w);
         await waitFor('!framing.settling&&!map.isMoving()');
         const before=await camera();
         await evaluate('setSheetState("expanded")');
         await settle();
         assert.deepEqual(await camera(),before,'expanded camera '+w);
-        assert.ok(await evaluate('$("plant-tab-overview").offsetHeight>=44&&$("plant-overview").offsetHeight>0&&$("detail-share").offsetHeight>=44'));
-        await evaluate('selectPlantTab("resources",true)');
-        assert.ok(await evaluate('$("plant-resources").offsetHeight>0&&$("plant-overview").hidden'));
-        await evaluate('selectPlantTab("overview");$("tree-gallery-image").focus();$("tree-gallery-image").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight"}))');
+        assert.ok(await evaluate('$("plant-resources").offsetHeight>0&&$("plant-overview").offsetHeight>0&&$("detail-share").offsetHeight>=44'));
+        await evaluate('$("tree-gallery-image").focus();$("tree-gallery-image").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight"}))');
         assert.ok(await evaluate('document.activeElement.id==="tree-gallery-image"&&document.querySelector(".gallery-pager input").value==="2"'));
         await evaluate('$("tree-gallery-image").click()');
         await waitFor('!lightboxImage.hidden&&lightboxImage.complete');
@@ -81,13 +92,13 @@ try{
     }
     await size(1440,900);
     await settle();
-    assert.ok(await evaluate('!$("fold-reader").offsetHeight&&$("tree-favourite").closest(".passport-reader")!==null&&!document.querySelector(".gallery-pager").offsetHeight&&$("detail-share").closest(".detail-footer")!==null'));
+    assert.ok(await evaluate('$("tree-favourite").closest(".detail-nav")!==null&&document.querySelector(".gallery-pager").offsetHeight&&$("detail-share").closest(".detail-nav")!==null'));
     await load('?testVisits=1');
-    assert.ok(await evaluate('activateTree(treeData[1].id);!userLoc&&testingVisits&&!$("bv-"+activeTree.id).disabled'));
+    assert.ok(await evaluate('activateTree(treeData[1].id);!userLoc&&testingVisits&&!$("detail-walk").disabled&&!$("bv-"+activeTree.id).disabled'));
     await evaluate('$("bv-"+activeTree.id).click()');
     assert.equal(await evaluate('discoveries.size'),1);
     await load();
     assert.equal(await evaluate('testingVisits'),false);
     assert.deepEqual(errors,[]);
-    console.log('Home, half and expanded reader, tabs, gallery, fullscreen, desktop restoration and local opt-in passed.');
+    console.log('Home, half and expanded reader, inline resources, gallery, fullscreen, desktop restoration and local opt-in passed.');
 }finally{close();}

@@ -63,7 +63,7 @@
         static unobstructedViewport=unobstructedViewport;
         constructor(options={}){
             this.options=options;this.map=null;this.ready=false;this.contextLost=false;
-            this.data=new Map();this.signatures=new Map();this.treeStates=new Map();this.settings={basemap:'aerial',threeD:false,buildings:true,route:true};
+            this.data=new Map();this.signatures=new Map();this.treeStates=new Map();this.settings={basemap:'aerial',threeD:false,route:true};
             this.localStyle=false;this.lastBasemap='dark';this.epoch=0;this.styleAbort=null;this.styleCache=new Map();this.endpointLabels=false;
             this.trees=[];this.stopOrder=new Map();this.browsing=false;this.allTreesVisible=false;
             this.sceneGeneration=0;this.clipSequence=0;
@@ -73,7 +73,7 @@
                 if(saved&&BASEMAPS[saved.basemap])this.settings.basemap=saved.basemap;
                 else if(options.outdoor)this.settings.basemap='light';
                 this.settings.threeD=saved?.threeD===true;
-                this.settings.buildings=saved?.buildings!==false;this.settings.route=saved?.route!==false;
+                this.settings.route=saved?.route!==false;
             }catch{}
             this.basemap=this.settings.basemap;
             this.savedSettings=JSON.stringify(this.settings);
@@ -412,7 +412,7 @@
                 else{this.map.dragRotate.disable();this.map.touchZoomRotate.disableRotation();this.map.touchPitch.disable();this.map.keyboard.disableRotation();}
                 const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
                 this.map.easeTo({pitch:this.settings.threeD?45:0,bearing:this.settings.threeD?this.map.getBearing():0,duration:animate&&!reduce?600:0,easing:cameraEasing});
-                this.installBuildings();
+                this.transitionBuildings(animate&&!reduce?600:0);
             }
             this.saveSettings();this.emitSettings();
         }
@@ -481,6 +481,13 @@
             const source=this.map.getSource(id);
             if(source)source.setData(data);
             else this.map.addSource(id,{type:'geojson',data,...sourceOptions});
+            if(id==='uow-buildings'&&data.features.length&&this.settings.threeD){
+                if(!this.hasBuildingArt&&this.buildingScale===1&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+                    this.buildingScale=0;
+                    this.transitionBuildings(420);
+                }else this.applyBuildingScale();
+                this.hasBuildingArt=true;
+            }
         }
         setPaths(data){this.setData('uow-paths',data);}
         setTrees(trees){this.trees=trees;this.refreshTreeData();}
@@ -500,10 +507,32 @@
             for(const id of ['uow-clusters','uow-cluster-counts','uow-explore-glow','uow-explore-points'])this.setVisibility(id,value);
             this.scheduleAnnotations();
         }
+        transitionBuildings(duration){
+            cancelAnimationFrame(this.riseFrame);
+            const target=Number(this.settings.threeD),start=this.buildingScale??0;
+            if(target)this.installBuildings();
+            const epoch=this.epoch,then=performance.now();
+            const tick=now=>{
+                if(!this.ready||this.contextLost||this.epoch!==epoch)return;
+                const t=duration?Math.min(1,(now-then)/duration):1;
+                this.buildingScale=start+(target-start)*t*t*(3-2*t);
+                this.applyBuildingScale();
+                if(t<1)this.riseFrame=requestAnimationFrame(tick);
+                else if(!target)this.installBuildings();
+            };
+            tick(then);
+        }
+        applyBuildingScale(){
+            if(!this.map.getSource('uow-buildings'))return;
+            const count=this.data.get('uow-buildings')?.data.features.length||0;
+            // generateId assigns consecutive IDs only on this clipped display source.
+            for(let id=0;id<count;id++)this.map.setFeatureState({source:'uow-buildings',id},{rise:this.buildingScale});
+        }
         installBuildings(){
             if(!this.ready||this.contextLost)return;
+            this.setVisibility('uow-building-labels',this.settings.threeD);
             this.buildingsDirty=true;
-            let source=this.map.getSource('openmaptiles')?'openmaptiles':null;
+            let source=this.settings.threeD&&this.map.getSource('openmaptiles')?'openmaptiles':null;
             if(!source&&this.settings.threeD){
                 source='uow-scene-buildings';
                 if(!this.map.getSource(source))this.map.addSource(source,{...Theme.VECTOR_SOURCE});
@@ -517,13 +546,14 @@
             }
             const before=this.map.getLayer('uow-paths-line')?'uow-paths-line':this.map.getStyle().layers.find(l=>l.type==='symbol')?.id;
             if(!this.map.getLayer('uow-building-feed'))this.map.addLayer({id:'uow-building-feed',type:'fill',source,'source-layer':'building',paint:{'fill-opacity':0}},before);
-            for(const layer of Theme.buildingLayers('uow-buildings',this.basemap)){
-                if(layer.id==='uow-buildings-3d'&&!this.settings.threeD&&!this.map.getLayer(layer.id))continue;
-                if(!this.map.getLayer(layer.id))this.map.addLayer(layer,before);
+            const layer=Theme.buildingLayers('uow-buildings',this.basemap).find(item=>item.type==='fill-extrusion');
+            if(!this.map.getLayer(layer.id)){
+                for(const name of ['fill-extrusion-height','fill-extrusion-base']){
+                    layer.paint[name]=['*',layer.paint[name],['number',['feature-state','rise'],1]];
+                }
+                layer.layout={visibility:'visible'};
+                this.map.addLayer(layer,before);
             }
-            this.setVisibility('uow-buildings-3d',this.settings.threeD);
-            this.setVisibility('uow-buildings-fill',this.settings.buildings&&!this.settings.threeD&&this.basemap!=='aerial');
-            this.setVisibility('uow-building-labels',this.settings.buildings||this.settings.threeD);
             this.orderBuildings();
             this.scheduleBuildings();
         }
@@ -568,13 +598,6 @@
         setPathsVisible(value){this.pathsVisible=value;for(const id of ['uow-paths-halo','uow-paths-line'])this.setVisibility(id,value);}
         setRepeatVisible(value){this.repeatVisible=value;for(const id of ['uow-repeats-line','uow-repeat-labels'])this.setVisibility(id,value&&this.settings.route);}
         showEndpointLabels(value){this.endpointLabels=value;this.setVisibility('uow-endpoint-labels',value&&this.settings.route);this.scheduleAnnotations();}
-        setBuildingsVisible(value){
-            this.settings.buildings=!!value;
-            this.setVisibility('uow-buildings-3d',this.settings.threeD);
-            this.setVisibility('uow-buildings-fill',value&&!this.settings.threeD&&this.basemap!=='aerial');
-            this.setVisibility('uow-building-labels',value||this.settings.threeD);
-            this.saveSettings();this.emitSettings();
-        }
         setRouteVisible(value){
             this.settings.route=!!value;
             for(const id of ['uow-route-halo','uow-route-network-line','uow-route-light','uow-route-direct-line','uow-endpoints-circle'])this.setVisibility(id,value);
@@ -585,11 +608,13 @@
         installLayers(){
             if(!this.map||this.contextLost)return;
             this.ready=true;
+            cancelAnimationFrame(this.riseFrame);
+            this.buildingScale=Number(this.settings.threeD);
             this.markerFilterSignature=null;this.exploreFilterSignature=null;this.markerScaleKey=null;this.markerScaleWidth=null;this.anchorSignature=null;
             const sourceIds=['paths','trees','explore','route-network','route-direct','repeats','repeat-labels','endpoints','nearby','gps','buildings','building-names','name-labels','name-links','stop-labels'];
             for(const suffix of sourceIds){
                 const id=`uow-${suffix}`,cached=this.data.get(id);
-                if(!this.map.getSource(id))this.map.addSource(id,{type:'geojson',data:cached?.data||empty(),...(cached?.sourceOptions||{}),...(suffix==='explore'?{cluster:true,clusterMaxZoom:17,clusterRadius:35}:{})});
+                if(!this.map.getSource(id))this.map.addSource(id,{type:'geojson',data:cached?.data||empty(),...(suffix==='buildings'?{generateId:true}:{}),...(cached?.sourceOptions||{}),...(suffix==='explore'?{cluster:true,clusterMaxZoom:17,clusterRadius:35}:{})});
                 else if(cached)this.map.getSource(id).setData(cached.data);
             }
             const light=this.basemap==='light',p=Theme.PALETTES[light?'light':'dark'],text=p.text,halo=p.halo;
@@ -662,8 +687,9 @@
             this.map.moveLayer('uow-building-labels','uow-stop-numbers');
             this.applyTreeStates();this.setPathsVisible(this.pathsVisible);this.setRepeatVisible(this.repeatVisible);this.showEndpointLabels(this.endpointLabels);
             this.setBrowsing(this.browsing);
-            this.setBuildingsVisible(this.settings.buildings);this.setRouteVisible(this.settings.route);
+            this.setVisibility('uow-building-labels',this.settings.threeD);this.setRouteVisible(this.settings.route);
             this.orderBuildings();
+            this.applyBuildingScale();
             this.scheduleFocusLabel();
             this.scheduleAnnotations(true);
         }

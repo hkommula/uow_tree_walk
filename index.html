@@ -270,7 +270,7 @@
         </section>
         <div id="custom-panel" class="custom-panel" aria-label="Site customisations">
             <label class="custom-row"><span><i class="bi bi-cursor" aria-hidden="true"></i> Auto-centre on selection</span><input id="auto-centre-selection" type="checkbox" checked></label>
-            <div id="perspective-setting" class="setting-row"><span id="perspective-label" class="tools-section-label">Perspective</span><div class="dimension-control ui-tabs" role="group" aria-labelledby="perspective-label"><button id="mode-2d" type="button" aria-label="Switch to 2D overhead view" aria-pressed="true">2D</button><button id="mode-3d" type="button" aria-label="Switch to 3D view" aria-pressed="false">3D</button></div></div>
+            <div id="perspective-setting" class="setting-row"><span id="perspective-label" class="tools-section-label">Map view</span><button id="mode-3d" type="button" role="switch" aria-label="3D campus view" aria-checked="false"><span>2D</span><i aria-hidden="true"></i><span>3D</span></button></div>
             <div class="more-preferences" role="group" aria-label="Additional preferences">
             <label class="custom-row campus-path-setting">
                 <span><i class="bi bi-signpost-split" aria-hidden="true"></i> Campus paths</span>
@@ -356,16 +356,18 @@
         </div>
         <div id="tree-detail-view">
             <div class="detail-nav">
-                <div id="tree-navigation" hidden></div>
-                <button class="back-btn symbol-action" id="detail-back" onclick="returnFromTreeDetails()" aria-label="Back to Tour List" title="Back to Tour List"><i class="bi bi-arrow-left" aria-hidden="true"></i><span>Trees</span></button>
-                <strong class="mobile-reader-title">Tree details</strong>
-                <button id="fold-reader" type="button" class="text-btn" aria-label="Collapse tree details" title="Collapse tree details" onclick="setSheetState('peek')"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
-                <span id="detail-mini-coords" class="detail-mini-coords"></span>
+                <strong id="peek-name"></strong>
+                <button id="expand-reader" type="button" aria-label="Expand tree details" onclick="setSheetState('expanded');$('detail-back').focus({preventScroll:true})"><i class="bi bi-chevron-up" aria-hidden="true"></i></button>
                 <div class="tree-stepper" role="group" aria-label="Explore trees">
                     <button id="detail-previous" class="text-btn symbol-action" type="button" onclick="adjacentTree(-1)" aria-label="Previous tree" title="Previous tree"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
                     <button id="detail-next" class="text-btn symbol-action" type="button" onclick="adjacentTree(1)" aria-label="Next tree" title="Next tree"><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
                 </div>
+                <button id="detail-share" type="button" onclick="shareTree(activeTreeId)" aria-label="Share this tree" title="Share this tree"><i class="bi bi-box-arrow-up" aria-hidden="true"></i></button>
+                <button id="tree-favourite" type="button" aria-label="Favourite tree" onclick="TreePassport.toggleFavourite(activeTreeId)"></button>
+                <button class="back-btn symbol-action" id="detail-back" onclick="returnFromTreeDetails()" aria-label="Close tree details"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
             </div>
+            <div id="tree-navigation" hidden></div>
+            <span id="detail-mini-coords" class="detail-mini-coords"></span>
             <div id="detail-content-area"></div>
         </div>
     </div>
@@ -421,7 +423,6 @@
         </div>
         <details id="tools-advanced" class="tools-advanced"><summary><i class="bi bi-sliders" aria-hidden="true"></i><span>Advanced settings</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
         <div class="tools-advanced-content"><div id="tools-settings-slot"></div><div class="tools-layer-options">
-        <div id="buildings-setting" class="setting-row layer-setting"><span id="buildings-label" class="setting-label"><i class="bi bi-buildings" aria-hidden="true"></i> Buildings</span><div id="layer-buildings" class="segmented-control ui-tabs" role="radiogroup" aria-labelledby="buildings-label"><label><input type="radio" name="buildings" value="on" checked><span>On</span></label><label><input type="radio" name="buildings" value="off"><span>Off</span></label></div></div>
         <div class="setting-row layer-setting"><span id="route-layer-label" class="setting-label"><i class="lucide-icon lucide-route" aria-hidden="true"></i> Walk route</span><div id="layer-route" class="segmented-control ui-tabs" role="radiogroup" aria-labelledby="route-layer-label"><label><input type="radio" name="route-layer" value="on" checked><span>On</span></label><label><input type="radio" name="route-layer" value="off"><span>Off</span></label></div></div>
         </div></div></details>
         <details class="map-attribution"><summary><span class="tools-section-label">Attribution</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div id="map-attribution-content"><p>Paths © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></p></div></details>
@@ -452,26 +453,25 @@
                     </text>
                 </svg>
             </div>
-            <button id="share-passport" type="button" aria-label="Share passport" title="Share passport"
-                    aria-controls="passport-export" aria-expanded="false"><i class="bi bi-share" aria-hidden="true"></i></button>
-            <button id="close-passport" type="button" aria-label="Close Tree Passport" autofocus><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            <h2 id="passport-title">Tree Passport</h2>
         </div>
         <div class="passport-heading">
-            <h2 id="passport-title">Tree Passport</h2>
             <div id="passport-progress" role="progressbar" aria-label="Passport completion"
                  aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                 <svg viewBox="0 0 44 44" aria-hidden="true" focusable="false">
-                    <circle class="passport-ring-track" cx="22" cy="22" r="19"/>
-                    <circle class="passport-ring-fill" cx="22" cy="22" r="19" pathLength="100"
-                        transform="rotate(-90 22 22)"/>
+                    <path class="passport-ring-track" d="M8.565 35.435 A19 19 0 1 1 35.435 35.435"/>
+                    <path class="passport-ring-fill" d="M8.565 35.435 A19 19 0 1 1 35.435 35.435" pathLength="100"/>
                 </svg>
                 <span aria-hidden="true">0%</span>
             </div>
             <div class="passport-tally"><strong id="passport-count"></strong><span>Visited</span></div>
+            <button id="share-passport" type="button" aria-label="Share passport" title="Share passport"
+                    aria-controls="passport-export" aria-expanded="false"><i class="bi bi-share" aria-hidden="true"></i></button>
+            <button id="close-passport" type="button" aria-label="Close Tree Passport" autofocus><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
         <dl class="passport-metrics">
-            <div><dt>Families</dt><dd><i class="bi bi-tree" aria-hidden="true"></i><span id="passport-families"></span></dd></div>
-            <div><dt>Walks completed</dt><dd><i class="lucide-icon lucide-footprints" aria-hidden="true"></i><span id="passport-walks"></span></dd></div>
+            <div><dt>Families<span class="sr-only"> discovered</span></dt><dd><i class="bi bi-tree" aria-hidden="true"></i><span id="passport-families"></span></dd></div>
+            <div><dt>Walks<span class="passport-walks-suffix"> completed</span></dt><dd><i class="lucide-icon lucide-footprints" aria-hidden="true"></i><span id="passport-walks"></span></dd></div>
             <div><dt>Favourites</dt><dd><i class="bi bi-heart" aria-hidden="true"></i><span id="passport-hearts"></span></dd></div>
         </dl>
     </header>
@@ -641,10 +641,15 @@ function sheetHeights() {
     const panelStyle=getComputedStyle(uiPanel);
     const safe=parseFloat(panelStyle.paddingBottom)||0;
     const fraction=name=>h*parseFloat(panelStyle.getPropertyValue('--sheet-'+name));
-    const expanded=fraction('expanded');
+    // Keep the compact toolbar clear even on short landscape viewports.
+    const toolbarTop=parseFloat(getComputedStyle(document.querySelector('.map-controls')).top)||0;
+    const expanded=Math.min(fraction('expanded'),Math.max(fraction('default'),h-toolbarTop-52));
     // Leave distinct drag stops even when enlarged directions need scrolling.
     const guidance=dragHandleContainer.offsetHeight+panelHeader.scrollHeight+safe;
-    const peek=Math.min(fraction('default')*.8,Math.max(fraction('peek'),guidance));
+    const reader=document.body.classList.contains('tree-card-open');
+    const compactHeight=reader?dragHandleContainer.offsetHeight+document.querySelector('.detail-nav').scrollHeight+
+        (document.querySelector('.detail-footer')?.scrollHeight||0)+safe+12:0;
+    const peek=Math.min(fraction('default')*.88,reader?Math.max(136+safe,compactHeight):Math.max(fraction('peek'),guidance));
     const half=uiPanel.hasAttribute('data-compact-home')?
         Math.min(fraction('default'),Math.max(peek+44,13.75*parseFloat(getComputedStyle(document.documentElement).fontSize)+safe)):fraction('default');
     return {peek,half,expanded};
@@ -1050,24 +1055,19 @@ function getDetailsHTML(tree){
     return `<article class="detail-card"><div class="detail-scroll"><div class="tree-hero${gallery?'':' without-image'}">${gallery}
         <div class="passport-reader">
             <span id="reader-stamp" hidden></span>
-            <button id="tree-favourite" type="button" aria-label="Favourite ${escapeHTML(tree.name)}" onclick="TreePassport.toggleFavourite(${tree.id})"></button>
         </div>
         <div class="detail-head"><div class="tree-names"><h2 class="detail-title">${escapeHTML(tree.name)}</h2><p class="detail-botany"><em class="detail-sci">${escapeHTML(tree.scientific)}</em><span class="detail-family-inline"> <span aria-hidden="true">·</span> ${escapeHTML(tree.family)}</span></p></div>${idx>=0?`<span class="detail-badge">Stop ${idx+1}</span>`:''}</div></div>
         <div class="reader-metrics"><span id="visit-distance"></span></div>
-        <div class="plant-tabs ui-tabs" role="tablist" aria-label="Plant information">
-            <button type="button" id="plant-tab-overview" role="tab" aria-label="Overview" title="Overview" aria-selected="${treeDetailTab==='overview'}" aria-controls="plant-overview" tabindex="${treeDetailTab==='overview'?0:-1}" onclick="selectPlantTab('overview')" onkeydown="plantTabKeydown(event)">${actionHTML('book','Overview')}</button>
-            <button type="button" id="plant-tab-resources" role="tab" aria-label="Plant resources" title="Plant resources" aria-selected="${treeDetailTab==='resources'}" aria-controls="plant-resources" tabindex="${treeDetailTab==='resources'?0:-1}" onclick="selectPlantTab('resources')" onkeydown="plantTabKeydown(event)">${actionHTML('link-45deg','Plant resources')}</button>
-        </div>
-        <section id="plant-overview" class="plant-tab-panel" role="tabpanel" aria-labelledby="plant-tab-overview" tabindex="0" ${treeDetailTab==='overview'?'':'hidden'}>
-            <section class="tree-family"><h3>${actionHTML('flower1','Family')}</h3><p class="about-value">${escapeHTML(tree.family)}</p></section>
-            <section class="feature-info"><h3 class="about-title">${actionHTML('list-ul','Identifying features')}</h3><p class="about-value identifying-features">${escapeHTML(tree.features)}</p></section>
-            <div class="detail-walk-slot"><button class="walk-btn symbol-action detail-walk ui-row" id="detail-walk" data-detour="${detour}" type="button" onclick="walkToTree(${tree.id})" aria-label="${walkLabel}">${actionHTML('footprints')}<span class="detail-sidebar-label">${walkLabel}</span><span class="detail-sheet-label">${detour?'Detour to tree':'Walk to tree'}</span><span class="detail-action-short">${detour?'Detour':'Walk'}</span></button></div>
+        <div id="plant-overview">
+            <p class="about-value identifying-features">${escapeHTML(tree.features)}</p>
             <button class="text-btn symbol-action ui-row" id="detail-undo-skip" type="button" onclick="undoWalkAction(${tree.id})" ${walk.skipped.has(tree.id)?'':'hidden'}>${actionHTML('arrow-counterclockwise','Undo skip')}</button>
-        </section>
-
-            <section id="plant-resources" class="plant-tab-panel" role="tabpanel" aria-labelledby="plant-tab-resources" tabindex="0" ${treeDetailTab==='resources'?'':'hidden'}>${getMoreInfoHTML(tree,`https://bie.ala.org.au/search?q=${encodeURIComponent(tree.scientific)}`)}</section>
-        <div class="reader-extras"></div><div class="detail-inline-actions"></div></div>
-        <div class="detail-actions detail-footer"><div class="detail-primary-actions" hidden><button id="detail-share" class="text-btn symbol-action detail-share" type="button" onclick="shareTree(${tree.id})" aria-label="Share this tree" hidden>${actionHTML('box-arrow-up','Share')}</button></div><div class="popup-btns"><button class="pb pb-visit" id="bv-${tree.id}" disabled>Mark as Visited</button></div></div></article>`;
+        </div>
+        <section id="plant-resources" aria-label="Plant resources">${getMoreInfoHTML(tree,`https://bie.ala.org.au/search?q=${encodeURIComponent(tree.scientific)}`)}</section>
+        </div>
+        <div class="detail-actions detail-footer">
+            <div class="detail-primary-actions"><button class="walk-btn symbol-action detail-walk" id="detail-walk" disabled aria-describedby="walk-availability" data-detour="${detour}" type="button" onclick="walkToTree(${tree.id})" aria-label="${walkLabel}">${actionHTML('footprints')}<span class="detail-sidebar-label">${walkLabel}</span><span class="detail-sheet-label">${detour?'Detour to tree':'Walk to tree'}</span><span class="detail-action-short">${detour?'Detour':'Walk'}</span></button><div class="popup-btns"><button class="pb pb-visit" id="bv-${tree.id}" disabled>Mark as Visited</button></div></div>
+            <small id="walk-availability" role="status"></small>
+        </div></article>`;
 }
 
 function buildMapMarkers(){mapView.setTrees(treeData);treeData.forEach(tree=>updateMarkerStyle(tree.id));}
@@ -1202,6 +1202,7 @@ function syncCardVisitedState(id) { renderSidebar(); }
 function updateDetailVisitButton(id) {
     const btn = document.getElementById(`bv-${id}`);
     if (!btn) return;
+    updateTreeWalkAvailability();
     TreePassport.syncReader(id);
     const undoSkip=document.getElementById('detail-undo-skip');
     if(undoSkip){
@@ -1259,7 +1260,6 @@ function activateTree(id, options = {}) {
     applyWalkView();
     updateNavigation();
     const prevActiveId = activeTreeId;
-    if(prevActiveId!==id)treeDetailTab='overview';
     activeTreeId = id;
     activeTree = treeById.get(id) || null;
     
@@ -1269,7 +1269,8 @@ function activateTree(id, options = {}) {
     const tree = activeTree;
     if (tree) {
         updateDetailMiniCoords(tree);
-        restoreReaderControls();
+        $('peek-name').textContent=tree.name;
+        $('tree-favourite').setAttribute('aria-label','Favourite '+tree.name);
         detailContentArea.innerHTML = getDetailsHTML(tree);
         setupGallery(tree);
         syncPlantReaderLayout();

@@ -15,7 +15,7 @@ const styledButtons=selector=>evaluate(`[...document.querySelectorAll(${JSON.str
         visibleLabel:!!label?.getClientRects().length,
         icon:!!button.querySelector('.bi')?.getClientRects().length,
         filled:style.backgroundColor!=='rgba(0, 0, 0, 0)',
-        primary:style.backgroundColor==='rgb(237, 10, 0)',
+        primary:style.backgroundColor==='rgb(6, 99, 217)',
         touchTarget:button.offsetWidth>=44&&button.offsetHeight>=44,
         fits:button.scrollWidth<=button.clientWidth
     };
@@ -87,12 +87,12 @@ try{
     await evaluate('showBrowser();document.querySelector(".tree-card").click()');
     assert.equal(await evaluate('walkView'),'detail');
     const selected=await evaluate('activeTree.key');
-    await evaluate('selectPlantTab("resources");saveWalk()');
+    await evaluate('document.querySelector(".plant-resource").scrollIntoView();saveWalk()');
     await waitFor('!!navigator.serviceWorker.controller',60000);
     await call('Page.reload');await ready();
     await waitFor('walkView==="detail"');
-    assert.deepEqual(await evaluate('({tree:activeTree.key, tab:treeDetailTab,status:walk.status,watches:__watch.count})'),
-        {tree:selected,tab:'resources',status:'paused',watches:1});
+    assert.deepEqual(await evaluate('({tree:activeTree.key, resources:!!document.querySelector(".plant-resource"),status:walk.status,watches:__watch.count})'),
+        {tree:selected,resources:true,status:'paused',watches:1});
 
     await evaluate('showBrowser();document.querySelector("[data-filter=nearby]").click();');
     assert.ok(await evaluate('!document.getElementById("nearby-radius-row").hidden'));
