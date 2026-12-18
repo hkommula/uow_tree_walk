@@ -29,8 +29,17 @@
         pageURL.searchParams.delete('__uow_build');
         history.replaceState(history.state, '', pageURL);
     }
-    if (appRelease) {
-        $('app-version').textContent = 'Version ' + appRelease.version;
+    function showVersion(version) {
+        if (typeof version !== 'string' || !/^\d+\.\d+\.\d+$/.test(version)) return;
+        const label = $('app-version');
+        label.textContent = 'v' + version;
+        label.title = 'Current version ' + version;
+    }
+    if (appRelease) showVersion(appRelease.version);
+    else if (scope.protocol.startsWith('http')) {
+        // The source release file is only served by local previews.
+        fetch(new URL('app-release.json', scope)).then(response => response.ok ? response.json() : null)
+            .then(release => showVersion(release?.version)).catch(() => {});
     }
 
     function reportBuild() {

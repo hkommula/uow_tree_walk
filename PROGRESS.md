@@ -229,3 +229,19 @@ Make the mobile tree reader more compact. Place botanical information below the 
 - Updated the radar geometry, kept the attribution disclosure in the Map section and shortened welcome update states. Walk progress rendering and verification are underway.
 - Implemented the green progress bar, visit-triggered feedback, reduced-motion handling and completion metrics. Updated radar, attribution, release and layout assertions. All 53 unit tests passed. Browser verification is in progress.
 - Complete. Changed index.html, src/map-view.js, src/app-updates.js, src/walk-experience.js and src/glass.css. Updated the markdown, mobile framing, popover, travel, update and visit-validation browser suites under tools. All six passed sequentially in Chromium, including phone and desktop layouts, recorded-visit feedback and deployment update simulations. All modified scripts and the whitespace check passed. Physical-device battery consumption was not measured.
+
+## Compact Tree Passport and PNG sharing
+- Replaced the cover with a compact header and progress ring, and kept the collection filters and stamp artwork. PNG preparation, share and fallback are in progress.
+- Implemented on-demand canvas export using the existing photo variants, passport paper design and UOW app artwork. Sharing uses a prepared PNG and a fresh user tap for browser activation. The download remains available when sharing is unsupported or fails.
+- Modified index.html, src/tree-passport.css, src/tree-passport.js and browser fixtures in tools/passport-qa.mjs, tools/update-qa.mjs and tools/walking-reliability-qa.mjs. All 53 unit tests and the first passport browser pass succeeded. Final empty/full export and regression runs are underway.
+- Complete. Passport, update and walking-reliability browser suites passed, including eight passport layouts and PNG output for empty, partial and full collections. Native sharing was verified through a simulated Web Share API, and the download fallback produced a valid PNG. All 53 unit tests, syntax and whitespace checks passed. Physical mobile share sheets were not tested.
+
+## Welcome version and passport styling
+- Kept the release version visible beside the update status, including in HTTP previews. Restored the green background and original Wollongong postmark artwork within the compact passport header. Browser checks are underway.
+- Complete. Changed index.html, src/app-updates.js, src/glass.css and src/tree-passport.css. Updated the welcome and release fixtures. All 53 unit tests and the welcome, passport and release browser suites passed.
+- Moved the passport postmark into its own slot beside the heading in src/tree-passport.css. The passport browser suite now checks the logo, heading and ring have separate bounds across eight layouts, including 320px and 200% text. All checks passed.
+- Moved Families, Walks completed and Favourites beneath the Tree Passport heading on the shared green surface. The three equal statistic columns use muted green icons and counts and faint dividers. Updated index.html, src/tree-passport.css and tools/passport-qa.mjs. The passport browser suite passed across eight layouts.
+
+## Two-row passport and shared branding
+- Completed the split header with the postmark and controls above the title, progress ring and visit tally. Counts with icons and labels align in two rows in the three statistic columns. Shared PNGs now use the existing app logo and the original Wollongong postmark with the herbarium mark.
+- Updated index.html, src/tree-passport.css, src/tree-passport.js and tools/passport-qa.mjs. All 53 unit tests and the passport browser suite passed, including eight layouts and both logos in the PNG.

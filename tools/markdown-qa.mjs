@@ -145,9 +145,13 @@ try {
             viewport.scrollTop=viewport.scrollHeight;
             button.click();
             const result=document.getElementById('app-update-result').getBoundingClientRect();
+            const version=document.getElementById('app-version');
+            const versionBox=version.getBoundingClientRect();
             const textRange=document.createRange();
             textRange.selectNodeContents(document.getElementById('app-update-result'));
-            return textRange.getClientRects().length===1 && result.left>=box.right && result.right<=area.right &&
+            return textRange.getClientRects().length===1 && result.left>=box.right && result.right<=versionBox.left &&
+                /^v[0-9]+[.][0-9]+[.][0-9]+$/.test(version.textContent) && getComputedStyle(version).visibility==="visible" &&
+                versionBox.right<=area.right &&
                 Math.abs(button.closest('.about-release').getBoundingClientRect().top-area.top)<1 &&
                 openedAtTop && Math.abs(button.getBoundingClientRect().top-box.top)<1 && box.height>=44 &&
                 area.top>=viewport.getBoundingClientRect().bottom-1 && area.bottom<=innerHeight &&

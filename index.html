@@ -436,13 +436,9 @@
 
 <dialog id="tree-passport" aria-labelledby="passport-title">
     <header class="passport-bar">
-        <h2 id="passport-title"><i class="bi bi-passport" aria-hidden="true"></i>Tree Passport</h2>
-        <button id="close-passport" type="button" aria-label="Close Tree Passport" autofocus><i class="bi bi-x-lg" aria-hidden="true"></i></button>
-    </header>
-    <div id="passport-body">
-        <section class="passport-cover" aria-label="Your discoveries">
+        <div class="passport-brand">
             <div class="passport-imprint" aria-hidden="true">
-                <svg viewBox="0 0 170 110" focusable="false">
+                <svg viewBox="53 0 110 110" focusable="false">
                     <defs>
                         <path id="postmark-top" d="M69 55a39 39 0 0 1 78 0"/>
                         <path id="postmark-bottom" d="M60 55a48 48 0 0 0 96 0"/>
@@ -456,16 +452,35 @@
                     </text>
                 </svg>
             </div>
-            <p class="passport-campus">Wollongong Campus</p>
-            <h3><strong id="passport-count"></strong> <span id="passport-count-label"></span></h3>
-            <progress id="passport-progress" aria-label="Trees discovered"></progress>
-            <p id="passport-milestone"></p>
-            <dl class="passport-metrics">
-                <div><dt>Families</dt><dd id="passport-families"></dd></div>
-                <div><dt aria-label="Walks completed">Walks<span> completed</span></dt><dd id="passport-walks"></dd></div>
-                <div><dt>Favourites</dt><dd id="passport-hearts"></dd></div>
-            </dl>
-        </section>
+            <button id="share-passport" type="button" aria-label="Share passport" title="Share passport"
+                    aria-controls="passport-export" aria-expanded="false"><i class="bi bi-share" aria-hidden="true"></i></button>
+            <button id="close-passport" type="button" aria-label="Close Tree Passport" autofocus><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </div>
+        <div class="passport-heading">
+            <h2 id="passport-title">Tree Passport</h2>
+            <div id="passport-progress" role="progressbar" aria-label="Passport completion"
+                 aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <svg viewBox="0 0 44 44" aria-hidden="true" focusable="false">
+                    <circle class="passport-ring-track" cx="22" cy="22" r="19"/>
+                    <circle class="passport-ring-fill" cx="22" cy="22" r="19" pathLength="100"
+                        transform="rotate(-90 22 22)"/>
+                </svg>
+                <span aria-hidden="true">0%</span>
+            </div>
+            <div class="passport-tally"><strong id="passport-count"></strong><span>Visited</span></div>
+        </div>
+        <dl class="passport-metrics">
+            <div><dt>Families</dt><dd><i class="bi bi-tree" aria-hidden="true"></i><span id="passport-families"></span></dd></div>
+            <div><dt>Walks completed</dt><dd><i class="lucide-icon lucide-footprints" aria-hidden="true"></i><span id="passport-walks"></span></dd></div>
+            <div><dt>Favourites</dt><dd><i class="bi bi-heart" aria-hidden="true"></i><span id="passport-hearts"></span></dd></div>
+        </dl>
+    </header>
+    <div id="passport-export" hidden>
+        <p id="passport-export-status" role="status"></p>
+        <button id="passport-native-share" type="button" hidden>Share image</button>
+        <a id="passport-download" download="UOW-Tree-Walk-Passport.png" hidden>Download image</a>
+    </div>
+    <div id="passport-body">
         <div id="passport-filters" role="group" aria-label="Passport collection">
             <button type="button" data-collection="stamps" aria-pressed="true">Stamps</button>
             <button type="button" data-collection="missing" aria-pressed="false">To find</button>
@@ -473,7 +488,7 @@
         </div>
         <p id="passport-hint" role="status"></p>
         <ul id="passport-stamps" aria-label="Tree stamps"></ul>
-        <p id="passport-storage"></p>
+        <p id="passport-storage" hidden></p>
     </div>
 </dialog>
 <dialog id="finish-walk-confirm" class="walk-dialog" aria-labelledby="finish-walk-title" aria-describedby="finish-walk-message">
@@ -570,7 +585,7 @@
         <footer class="about-release">
             <button id="app-update-check" type="button"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i><span>Check updates</span></button>
             <span id="app-update-result" role="status"></span>
-            <span id="app-version">Local preview</span>
+            <span id="app-version"></span>
             <button id="app-update-about-apply" type="button" class="walk-btn" aria-label="Update" title="Update" hidden><i class="bi bi-download" aria-hidden="true"></i></button>
         </footer>
     </div>

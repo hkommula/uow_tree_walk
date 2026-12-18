@@ -133,7 +133,7 @@ try{
     assert.equal(await evaluate('caches.keys().then(keys=>keys.some(key=>key.startsWith("uow-tree-walk-")))'),true);
     assert.equal(await evaluate('caches.match("src/icons/herbarium.svg").then(response=>!!response)'),true);
     await click('open-passport');
-    assert.ok(await evaluate(`$('tree-passport').open && $('passport-progress').value===discoveries.size &&
+    assert.ok(await evaluate(`$('tree-passport').open && $('passport-count').textContent===discoveries.size+' / '+treeData.length &&
         !!document.querySelector('.passport-tree[data-id="${visited}"][data-collected=true]')`));
     await click('close-passport');
     console.log('Offline reload restored paths, trees, route and discoveries, and rendered cached Welcome Markdown.');

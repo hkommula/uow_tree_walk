@@ -205,7 +205,7 @@ try {
     assert.equal(await evaluate('walk.status'), 'paused');
     assert.equal(await evaluate('walkingPreferences.autoCentreSelection'), false);
     assert.equal(await evaluate('JSON.parse(localStorage.getItem(WALK_KEY)).visited[0]'), legacyVisit);
-    assert.equal(await evaluate("$('app-version').textContent"), 'Version 2.0.0');
+    assert.equal(await evaluate("$('app-version').textContent"), 'v2.0.0');
     assert.equal(await other.evaluate('appRelease.version'), '1.1.0');
     assert.equal(await hasShell('c'), true);
     await call('Target.closeTarget', {targetId: background.targetId});
@@ -225,7 +225,7 @@ try {
     await build('d');
     await evaluate('showHome()');
     await click('open-passport');
-    assert.ok(await evaluate('$("tree-passport").open && $("passport-hearts").textContent==="1" && $("passport-progress").value>0'));
+    assert.ok(await evaluate('$("tree-passport").open && $("passport-hearts").textContent==="1" && Number($("passport-progress").getAttribute("aria-valuenow"))>0'));
     await click('close-passport');
     await openAbout();
     await click('app-update-check');

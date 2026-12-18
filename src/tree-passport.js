@@ -39,36 +39,234 @@ const TreePassport = (() => {
         saveWalk();
     }
 
-    function milestone(count, total) {
-        if (count === total) return actionHTML('trophy', 'Collection complete');
-        if (!count) return 'Your first stamp is one visit away';
-        const goals = [1, 5, 10, 25, 50, 100].filter(goal => goal < total);
-        const earned = goals.filter(goal => goal <= count).at(-1);
-        const next = goals.find(goal => goal > count) || total;
-        const award = earned === 1 ? 'First discovery' : earned + '-tree milestone';
-        return actionHTML('award', award) + '<span>Next at ' + next + '</span>';
+    function completion(count, total) {
+        return total ? Math.round(100 * count / total) : 0;
     }
 
-    function renderCover() {
+    function renderProgress() {
         const total = treeData.length;
         const count = discoveries.size;
+        const percent = completion(count, total);
         const families = new Set();
         for (const id of discoveries) {
             const family = treeById.get(id)?.family.trim();
             if (family && family !== 'Unknown Family') families.add(family.toLowerCase());
         }
-        $('passport-count').innerHTML = count + ' <small>/ ' + total + '</small>';
-        $('passport-count-label').textContent = count === 1 ? 'tree discovered' : 'trees discovered';
-        $('passport-progress').max = total;
-        $('passport-progress').value = count;
-        $('passport-milestone').innerHTML = milestone(count, total);
+        $('passport-count').textContent = count + ' / ' + total;
+        const progress = $('passport-progress');
+        progress.style.setProperty('--passport-percent', percent);
+        progress.setAttribute('aria-valuenow', percent);
+        progress.setAttribute('aria-valuetext', percent + ' percent, ' + count + ' of ' + total + ' trees visited');
+        progress.querySelector('span').textContent = percent + '%';
         $('passport-families').textContent = families.size;
         $('passport-walks').textContent = WalkSession.completedWalks(walk, currentRoute, visitedStops);
         $('passport-hearts').textContent = walk.passport.favourites.size;
-        $('passport-storage').innerHTML = walkSaveAvailable
-            ? actionHTML('phone', 'Saved on this device')
-            : actionHTML('exclamation-triangle', 'Storage unavailable. Changes are only kept on this page.');
+        $('passport-storage').hidden = walkSaveAvailable;
+        $('passport-storage').textContent = 'Storage unavailable. Changes are only kept on this page.';
     }
+
+    async function loadArtwork(...urls) {
+        for (const url of urls) {
+            if (!url) continue;
+            const image = new Image();
+            image.src = url;
+            try {
+                await image.decode();
+                return image;
+            } catch {
+                // An uncached photo can be unavailable offline. Try its smaller variant.
+            }
+        }
+        return null;
+    }
+
+    function drawStamp(ctx, stamp, image, x, y, width, palette) {
+        const height = 304;
+        const paper = new Path2D();
+        paper.rect(x, y, width, height);
+        for (let inset = 10; inset < width; inset += 16) {
+            for (const edge of [y, y + height]) {
+                paper.moveTo(x + inset + 3, edge);
+                paper.arc(x + inset, edge, 3, 0, Math.PI * 2);
+            }
+        }
+        for (let inset = 10; inset < height; inset += 16) {
+            for (const edge of [x, x + width]) {
+                paper.moveTo(edge + 3, y + inset);
+                paper.arc(edge, y + inset, 3, 0, Math.PI * 2);
+            }
+        }
+        ctx.fillStyle = palette.paper;
+        ctx.fill(paper, 'evenodd');
+
+        const photoWidth = width - 28;
+        const photoHeight = 204;
+        ctx.fillStyle = palette.ink;
+        ctx.fillRect(x + 14, y + 14, photoWidth, photoHeight);
+        if (image) {
+            const scale = Math.max(photoWidth / image.width, photoHeight / image.height);
+            const sw = photoWidth / scale, sh = photoHeight / scale;
+            ctx.drawImage(image, (image.width - sw) / 2, (image.height - sh) / 2, sw, sh,
+                x + 14, y + 14, photoWidth, photoHeight);
+        } else {
+            ctx.fillStyle = palette.sage;
+            ctx.font = '500 21px sans-serif';
+            ctx.fillText('Photo unavailable', x + width / 2, y + 125, photoWidth - 20);
+        }
+        ctx.fillStyle = palette.ink;
+        ctx.font = '700 24px sans-serif';
+        ctx.fillText(stamp.name, x + width / 2, y + 253, photoWidth);
+        ctx.font = '500 19px sans-serif';
+        ctx.fillText(stamp.date || 'Collected', x + width / 2, y + 280, photoWidth);
+    }
+
+    async function loadPostmark(colour) {
+        const logo = dialog.querySelector('.passport-imprint svg').cloneNode(true);
+        logo.setAttribute('width', '144');
+        logo.setAttribute('height', '144');
+        logo.setAttribute('color', colour);
+        logo.querySelector('text').setAttribute('style', 'font:600 10px sans-serif;letter-spacing:2.2px');
+        const source = new XMLSerializer().serializeToString(logo);
+        const [postmark, herbarium] = await Promise.all([
+            loadArtwork('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(source)),
+            loadArtwork(appAsset('src/icons/herbarium.svg'))
+        ]);
+        if (!postmark || !herbarium) return postmark;
+
+        const artwork = document.createElement('canvas');
+        artwork.width = artwork.height = 144;
+        const ctx = artwork.getContext('2d');
+        ctx.drawImage(herbarium, 52, 34, 40, 76);
+        ctx.globalCompositeOperation = 'source-in';
+        ctx.fillStyle = colour;
+        ctx.fillRect(0, 0, 144, 144);
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.drawImage(postmark, 0, 0);
+        return artwork;
+    }
+
+    async function createPassportImage(stamps, total) {
+        const canvas = document.createElement('canvas');
+        const columns = Math.min(4, stamps.length || 1);
+        const rows = Math.ceil(stamps.length / columns);
+        const margin = 48, gap = 24, start = 246;
+        canvas.width = 1600;
+        canvas.height = start + (rows ? rows * 304 + (rows - 1) * gap : 0) + margin;
+        const ctx = canvas.getContext('2d');
+        const style = getComputedStyle(dialog);
+        const palette = {
+            paper: style.getPropertyValue('--paper').trim(), ink: style.getPropertyValue('--ink').trim(),
+            sage: style.getPropertyValue('--sage').trim()
+        };
+        const [brand, postmark, ...images] = await Promise.all([
+            loadArtwork(appAsset('src/icons/app-192.png')),
+            loadPostmark(palette.sage),
+            ...stamps.map(stamp => loadArtwork(stamp.art?.photo320, stamp.art?.photo160, stamp.art?.['320'], stamp.art?.['160']))
+        ]);
+        ctx.fillStyle = '#101f34';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        if (brand) ctx.drawImage(brand, margin, 67, 112, 112);
+        if (postmark) ctx.drawImage(postmark, canvas.width - 390, 51, 144, 144);
+        const titleX = brand ? 186 : margin;
+        ctx.fillStyle = palette.sage;
+        ctx.font = '600 28px sans-serif';
+        ctx.fillText('UOW TREE WALK', titleX, 78);
+        ctx.fillStyle = '#f4f7fc';
+        ctx.font = '700 62px sans-serif';
+        ctx.fillText('Tree Passport', titleX, 147);
+        ctx.font = '500 27px sans-serif';
+        ctx.fillText(stamps.length + ' of ' + total + ' trees visited', titleX, 193);
+
+        const percent = completion(stamps.length, total);
+        const cx = canvas.width - 130, cy = 123, radius = 65, top = -Math.PI / 2;
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = '#486460';
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        if (percent) {
+            ctx.strokeStyle = palette.sage;
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, top, top + Math.PI * 2 * percent / 100);
+            ctx.stroke();
+        }
+        ctx.textAlign = 'center';
+        ctx.fillStyle = palette.sage;
+        ctx.font = '700 37px sans-serif';
+        ctx.fillText(percent + '%', cx, cy + 13);
+
+        const width = (canvas.width - 2 * margin - 3 * gap) / 4;
+        stamps.forEach((stamp, index) => {
+            const column = index % columns;
+            const row = Math.floor(index / columns);
+            const columnsInRow = Math.min(columns, stamps.length - row * columns);
+            const rowWidth = columnsInRow * width + (columnsInRow - 1) * gap;
+            const x = (canvas.width - rowWidth) / 2 + column * (width + gap);
+            drawStamp(ctx, stamp, images[index], x, start + row * (304 + gap), width, palette);
+        });
+        return new Promise((resolve, reject) => {
+            canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG encoding failed')), 'image/png');
+        });
+    }
+
+    const exportPanel = document.getElementById('passport-export');
+    const exportStatus = document.getElementById('passport-export-status');
+    const shareToggle = document.getElementById('share-passport');
+    const shareImage = document.getElementById('passport-native-share');
+    const downloadImage = document.getElementById('passport-download');
+    let exportRequest = 0;
+    let exportFile = null;
+
+    function closeExport() {
+        exportRequest++;
+        exportPanel.hidden = true;
+        shareToggle.setAttribute('aria-expanded', 'false');
+        if (downloadImage.hasAttribute('href')) URL.revokeObjectURL(downloadImage.href);
+        downloadImage.removeAttribute('href');
+        downloadImage.hidden = shareImage.hidden = true;
+        exportFile = null;
+    }
+
+    shareToggle.onclick = async () => {
+        if (!exportPanel.hidden) {
+            closeExport();
+            return;
+        }
+        const request = ++exportRequest;
+        exportPanel.hidden = false;
+        shareToggle.setAttribute('aria-expanded', 'true');
+        exportStatus.textContent = 'Preparing image?';
+        const stamps = [...discoveries].reverse().map(id => {
+            const tree = treeById.get(id);
+            return {name: tree.name, date: stampDate(id), art: mediaManifest[tree.img]};
+        });
+        try {
+            const blob = await createPassportImage(stamps, treeData.length);
+            if (request !== exportRequest || !dialog.open) return;
+            exportFile = new File([blob], downloadImage.download, {type: 'image/png'});
+            downloadImage.href = URL.createObjectURL(blob);
+            downloadImage.hidden = false;
+            const shareData = {files: [exportFile]};
+            shareImage.hidden = !(navigator.share && navigator.canShare?.(shareData));
+            exportStatus.textContent = '';
+        } catch {
+            if (request === exportRequest) exportStatus.textContent = 'Could not prepare the image. Close sharing and try again.';
+        }
+    };
+
+    // Sharing a prepared file from this tap preserves the mobile browser's user activation.
+    shareImage.onclick = async () => {
+        if (!exportFile) return;
+        const request = exportRequest;
+        try {
+            await navigator.share({files: [exportFile], title: 'UOW Tree Walk Passport'});
+        } catch (error) {
+            if (request !== exportRequest || error.name === 'AbortError') return;
+            exportStatus.textContent = 'Sharing unavailable. Download the image instead.';
+            downloadImage.focus();
+        }
+    };
+    dialog.addEventListener('close', closeExport);
 
     function stampHTML(tree) {
         const collected = discoveries.has(tree.id);
@@ -118,7 +316,7 @@ const TreePassport = (() => {
     function open(previous = null) {
         if (!walkingReady || dialog.open) return;
         collection = previous?.collection || 'stamps';
-        renderCover();
+        renderProgress();
         renderCollection();
         dialog.showModal();
         body.scrollTop = previous?.scroll || 0;
@@ -161,7 +359,7 @@ const TreePassport = (() => {
         if (!button || collection === button.dataset.collection) return;
         collection = button.dataset.collection;
         renderCollection();
-        body.scrollTop = Math.min(body.scrollTop, body.querySelector('.passport-cover').offsetHeight);
+        body.scrollTop = 0;
     });
     grid.addEventListener('click', event => {
         const button = event.target.closest('.passport-tree');
