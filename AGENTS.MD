@@ -135,8 +135,7 @@ The focused red marker uses a white outline. Other tree marker states retain the
 existing colours, cyan outlines and restrained glow.
 Close route stops which cannot fit as circles receive bounded numbered callouts
 from the label-only uow-stop-labels source. Connector lines lead to the unchanged
-uow-trees coordinate; small exact-position dots show when not covered by a retained
-circle. Never move canonical trees or reroute paths for display spacing. Callouts
+uow-trees coordinate; keep the connector without an extra dot at its origin. Never move canonical trees or reroute paths for display spacing. Callouts
 reuse marker paint/feature state and stable tree IDs, stay above buildings, and use
 the existing native click handler. Preserve them through style/context restoration.
 Annotation filter/data mutations wait for map.loaded() and drain once on idle.

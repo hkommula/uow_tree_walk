@@ -10,6 +10,7 @@ const check=async label=>{
     const result=await c.evaluate(`(()=>{const rendered=map.queryRenderedFeatures({layers:['uow-tree-points','uow-stop-callouts']}),ids=new Set(rendered.map(f=>f.id)),callouts=mapView.data.get('uow-stop-labels').data.features;return currentRoute.filter(t=>['Bolwarra','Coachwood'].includes(t.name)).map(t=>({id:t.id,stop:currentRoute.indexOf(t)+1,visible:ids.has(t.id),normal:mapView.displayMarkerIds.has(t.id),callout:mapView.stopCalloutIds.has(t.id),calloutNumber:callouts.find(f=>f.id===t.id)?.properties.stopNumber,exact:mapView.data.get('uow-trees').data.features.some(f=>f.id===t.id&&f.geometry.coordinates[0]===t.lng&&f.geometry.coordinates[1]===t.lat)}))})()`);
     assert.ok(result.every(t=>t.visible&&t.exact&&(t.normal||t.callout)&&(!t.callout||t.calloutNumber===t.stop)),`${label}: ${JSON.stringify(result)}`);
     assert.equal(await c.evaluate('mapView.data.get("uow-explore").data.features.length'),0,'Full Walk numbered stops are never clustered');
+    assert.equal(await c.evaluate('!!map.getLayer("uow-stop-anchors")'),false,'no tiny anchor dots');
     const missing=await c.evaluate(`(()=>{const ids=new Set(map.queryRenderedFeatures({layers:['uow-tree-points','uow-stop-callouts']}).map(f=>f.id)),features=[...mapView.data.get('uow-trees').data.features.filter(f=>mapView.displayMarkerIds.has(f.id)),...mapView.data.get('uow-stop-labels').data.features],canvas=map.getContainer();return features.filter(f=>{const p=map.project(f.geometry.coordinates);return p.x>20&&p.y>20&&p.x<canvas.clientWidth-20&&p.y<canvas.clientHeight-20&&!ids.has(f.id)}).map(f=>f.id)})()`);
     assert.deepEqual(missing,[],`${label}: every displayed marker has a native query entry`);
 };
@@ -53,10 +54,7 @@ try{
     assert.equal(await c.evaluate('activeTreeId'),label.id);
     assert.equal(await c.evaluate('document.querySelector(".detail-badge").textContent'),`Stop ${label.properties.stopNumber}`);
     const neighbour=await c.evaluate(`currentRoute.find(t=>["Bolwarra","Coachwood"].includes(t.name)&&t.id!==${label.id}).id`);
-    await c.evaluate(`activateTree(${neighbour});findTreeOnMap(${neighbour},false)`);await check('before exact anchor click');
-    const anchor=await c.evaluate(`(()=>{const t=treeById.get(${label.id}),p=map.project([t.lng,t.lat]),r=map.getContainer().getBoundingClientRect();return {x:p.x+r.left,y:p.y+r.top}})()`);
-    await c.call('Input.dispatchMouseEvent',{type:'mousePressed',...anchor,button:'left',clickCount:1});await c.call('Input.dispatchMouseEvent',{type:'mouseReleased',...anchor,button:'left',clickCount:1});await settle();
-    assert.equal(await c.evaluate('activeTreeId'),label.id,'the small exact-position anchor opens its own tree');
+    await c.evaluate(`activateTree(${neighbour});findTreeOnMap(${neighbour},false)`);await check('nearby stop selected');
     await c.evaluate(`toggleVisited(${neighbour})`);await settle();await check('visited neighbour');
     assert.equal(await c.evaluate(`map.getFeatureState({source:"uow-stop-labels",id:${neighbour}}).visited`),true);
     const recovery=await c.evaluate('window.crowdedLoss=map.getCanvas().getContext("webgl2").getExtension("WEBGL_lose_context");!!crowdedLoss');assert.ok(recovery);

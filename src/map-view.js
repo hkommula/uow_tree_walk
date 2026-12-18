@@ -195,7 +195,7 @@
             const radius=Layout.markerRadius(zoom,availableWidth),scene=this.projectedAnnotations();
             const ranked=scene.markers.filter(p=>this.allTreesVisible||this.stopOrder.has(p.id)||p.id===this.selectedId).map(p=>({...p,rank:p.id===this.selectedId?-2:p.id===this.currentId?-1:(this.stopOrder.get(p.id)||100)+(this.treeStates.get(p.id)?.visited?100:this.treeStates.get(p.id)?.skipped?200:0)}));
             // In the planner, retain normal stop spacing even with all trees
-            // in view. Crowded trees keep their exact-position dots below.
+            // in view. Numbered callouts handle crowded route stops below.
             const planningOverview=this.allTreesVisible&&this.stopOrder.size>0;
             const visible=this.allTreesVisible&&!planningOverview?[...ranked].sort((a,b)=>a.rank-b.rank):Layout.declutterMarkers(ranked,radius,{left:0,top:0,right:canvas.clientWidth,bottom:canvas.clientHeight});
             this.displayMarkerIds=new Set(visible.map(p=>p.id));this.markerRadius=radius;
@@ -237,10 +237,6 @@
                 return point([position.lng,position.lat],{id:p.id,name:p.tree.name,stopNumber:this.stopOrder.get(p.id),priority:false,labelRank:p.rank},p.id);
             });
             this.setData('uow-stop-labels',collection(labelData));
-            const anchors=planningOverview?ranked.filter(p=>!this.displayMarkerIds.has(p.id)).map(p=>p.id):
-                this.stopCallouts.filter(p=>visible.every(v=>Math.hypot(v.x-p.anchor.x,v.y-p.anchor.y)>radius+4)).map(p=>p.id);
-            const anchorSignature=JSON.stringify(anchors);
-            if(this.anchorSignature!==anchorSignature){this.anchorSignature=anchorSignature;if(this.map.getLayer('uow-stop-anchors'))this.map.setFilter('uow-stop-anchors',['in',['get','id'],['literal',anchors]]);}
             const nearby=(this.data.get('uow-nearby')?.data.features||[]).map(f=>{const p=this.map.project(f.geometry.coordinates);return {...p,name:f.properties.label,id:`near-${f.properties.label}`,kind:'nearby',rank:-1};});
             const endpoints=this.endpointLabels?(this.data.get('uow-endpoints')?.data.features||[]).filter(f=>this.displayMarkerIds.has(f.properties.id)).map(f=>({...this.map.project(f.geometry.coordinates),name:f.properties.label,id:`endpoint-${f.properties.id}`,kind:'endpoint',rank:-2})):[];
             const candidates=[...endpoints,...nearby,...(zoom>=18-Math.min(.5,availableWidth/1600)?visible.filter(p=>p.id!==this.selectedId&&p.id!==this.currentId).map(p=>({...p,name:p.tree.name,kind:'tree',rank:p.rank})):[])];
@@ -610,7 +606,7 @@
             this.ready=true;
             cancelAnimationFrame(this.riseFrame);
             this.buildingScale=Number(this.settings.threeD);
-            this.markerFilterSignature=null;this.exploreFilterSignature=null;this.markerScaleKey=null;this.markerScaleWidth=null;this.anchorSignature=null;
+            this.markerFilterSignature=null;this.exploreFilterSignature=null;this.markerScaleKey=null;this.markerScaleWidth=null;
             const sourceIds=['paths','trees','explore','route-network','route-direct','repeats','repeat-labels','endpoints','nearby','gps','buildings','building-names','name-labels','name-links','stop-labels'];
             for(const suffix of sourceIds){
                 const id=`uow-${suffix}`,cached=this.data.get(id);
@@ -656,7 +652,6 @@
             // Circles and numbers share our screen-space display filter. A second
             // native symbol collision pass would leave some clear circles blank.
             add({id:'uow-stop-numbers',type:'symbol',source:'uow-trees',filter:['>', ['get','stopNumber'],0],layout:{'text-field':['to-string',['get','stopNumber']],'text-font':['Montserrat Medium'],'text-size':['interpolate',['linear'],['zoom'],15,8.75,19,10.5],'text-anchor':'center','text-offset':[0,0],'text-justify':'center','text-pitch-alignment':'viewport','text-rotation-alignment':'viewport','symbol-sort-key':['get','labelRank'],'text-padding':2,'text-allow-overlap':true,'text-ignore-placement':false},paint:{'text-color':['case',focused,'#fff',['boolean',['feature-state','visited'],false],'#fff',light?'#001641':'#fff']}});
-            add({id:'uow-stop-anchors',type:'circle',source:'uow-trees',filter:['in',['get','id'],['literal',[]]],paint:{'circle-radius':2.5,'circle-color':light?'#277e9d':'#8bcee7','circle-stroke-color':halo,'circle-stroke-width':1,'circle-pitch-alignment':'viewport','circle-pitch-scale':'viewport'}});
             // Reuse the existing numbered-marker appearance for label-only
             // callouts. Stable IDs keep selection/visited/skipped states shared.
             const markerLayers=this.map.getStyle().layers;
@@ -694,7 +689,7 @@
             this.scheduleAnnotations(true);
         }
         hitFeatures(pointValue){
-            const layers=['uow-tree-points','uow-stop-callouts','uow-stop-anchors','uow-explore-points','uow-clusters','uow-endpoints-circle'].filter(id=>this.map.getLayer(id));
+            const layers=['uow-tree-points','uow-stop-callouts','uow-explore-points','uow-clusters','uow-endpoints-circle'].filter(id=>this.map.getLayer(id));
             // A comfortable touch hit area without oversized marker artwork.
             const radius=typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches?12:4;
             const box=[[pointValue.x-radius,pointValue.y-radius],[pointValue.x+radius,pointValue.y+radius]];

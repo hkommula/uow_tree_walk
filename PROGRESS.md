@@ -278,3 +278,6 @@ Make the mobile tree reader more compact. Place botanical information below the 
 
 ## Four-column passport header
 - Split the passport header into weighted logo, visit progress, statistics and action columns. Updated index.html, src/tree-passport.css and tools/passport-qa.mjs. Complete. All 53 unit tests and ten passport browser layouts passed, including 320px at 200% text. Verified single-line stats, a header within 100px, 44px action targets, progress, sharing and export.
+
+## Remove small blue map dots
+- Removed the auxiliary circle layer that marked crowded tree coordinates. Kept standard markers, numbered callouts and route/GPS geometry. Updated src/map-view.js, AGENTS.MD and browser checks in tools/{travel,crowded-stops}-qa.mjs. Complete. All 53 unit tests, syntax and diff checks, and both browser suites passed. Verified selectable numbered callouts, GPS radar, style changes, 3D and graphics recovery.

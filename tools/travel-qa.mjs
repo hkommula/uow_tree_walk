@@ -25,10 +25,12 @@ try{
             const x=points.map(q=>q.x),y=points.map(q=>q.y);
             return {left:Math.min(...x)-p.left,right:canvas.clientWidth-p.right-Math.max(...x),
                 top:Math.min(...y)-p.top,bottom:canvas.clientHeight-p.bottom-Math.max(...y),
-                count:new Set(map.queryRenderedFeatures({layers:['uow-tree-points','uow-stop-anchors']}).map(f=>f.id)).size,total:treeData.length};
+                rendered:[...new Set(map.queryRenderedFeatures({layers:['uow-tree-points']}).map(f=>f.id))].sort((a,b)=>a-b),
+                expected:[...mapView.displayMarkerIds].sort((a,b)=>a-b),hasAnchors:!!map.getLayer('uow-stop-anchors')};
         })()`);
         console.log(state,fit);
-        assert.equal(fit.count,fit.total);
+        assert.deepEqual(fit.rendered,fit.expected);
+        assert.equal(fit.hasAnchors,false);
         assert.ok(Math.min(fit.left,fit.right,fit.top,fit.bottom)>=0);
         assert.ok(Math.abs(fit.left-fit.right)<4&&Math.abs(fit.top-fit.bottom)<4);
     }
