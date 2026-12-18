@@ -258,3 +258,7 @@ Make the mobile tree reader more compact. Place botanical information below the 
 - Complete. The reader, passport and progress layouts passed 320, 375, 390 and 430px phone checks, tablet/desktop, short landscapes, enlarged text and safe-area checks across the suites. Confirmed the 320px passport visually. Settings, offline recovery, detours, navigation, share fallbacks, single-image swipes, zoom and camera preservation passed.
 - Verification: 53 Node tests, syntax checks and 14 Chromium suites passed. Updated tools/{adaptive-map,editorial,midnight,mobile-framing,passport,plant-detail,progressive-tools,tree-navigation,ui-audit,viewport,visit-validation,walking-reliability}-qa.mjs and tools/maplibre-smoke.mjs. Also ran tools/occlusion-qa.mjs.
 - No outstanding implementation work. Physical iOS/Android GPS, share sheets and battery behavior remain field checks. The illustration uses campus and stop-to-stop geometry, never a personal GPS track. Archived walks have counts only, so completed segments can be highlighted for the current retained tour only.
+
+## Compact mobile passport header and open arc
+- Complete. Updated index.html and src/tree-passport.css with a 32:68 header, a subtle divider, single-line labels and a dynamic 270-degree progress arc. Share and Close retain 44px targets at enlarged text sizes.
+- All 53 unit tests and the ten-layout passport browser suite passed. Updated tools/passport-qa.mjs to check the arc and measure the header, labels and controls. No pending work.
