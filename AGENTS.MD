@@ -147,15 +147,14 @@ Our display filter owns circle/number collision priority. Keep native stop numbe
 centred with overlap enabled so its second collision pass cannot leave blank circles;
 tree-name layers retain native collision handling in addition to screen-space layout.
 
-Basemaps: UOW Midnight Explorer (default), Daylight Explorer (Outdoor), and NSW Spatial
-Services public imagery. The vector themes restyle OpenFreeMap Dark/Positron using
+Basemaps: UOW Midnight Explorer, Daylight Explorer (Outdoor), and NSW Spatial
+Services public imagery (Aerial, the default). The vector themes restyle OpenFreeMap Dark/Positron using
 src/map-theme.js. No CARTO or paid API dependency. Preserve camera, selection,
 progress and the single GPS watch when switching. Attribution is a default-collapsed
-disclosure inside Map layers. The native control still updates its live
+disclosure in Map Layers. The native control still updates its live
 provider content, but its disclosure wrapper is detached and its inner content is
 hosted in map-attribution-content. Retain all provider links, including imagery.
-Keep the static path credit as a no-WebGL fallback. Do not restore a floating icon
-or the old five-second collapse timer.
+Keep the static path credit as a no-WebGL fallback. Keep the disclosure accessible within the sheet.
 
 2D is north-up and overhead. 3D enables pitch/rotation and native fill extrusions.
 Buildings use the global OpenMapTiles building vector layer already in OpenFreeMap.
@@ -183,7 +182,7 @@ Building labels at zoom 18+ use genuine provider names/education POIs only.
 - Save progress with stable keys. Preserve uowTreeWalkSessionV1,
   uowTreeWalkCustomSettings and uowTreeWalkWalkingPreferences compatibility.
 - Basemap, 3D and Walk route visibility use uowTreeWalkMapSettingsV1.
-  Ignore legacy Buildings preferences. The single 2D/3D switch controls building
+  Ignore legacy Buildings preferences. The 2D/3D radio group controls building
   visibility and extrusion. In 2D remove the building overlay and labels.
   Auto-centre defaults to true. Explicit Find on map/Fit walk bypass that preference.
 - Walk views are home, walking, browse, detail and summary. Native GPU failure must
@@ -224,7 +223,7 @@ Building labels at zoom 18+ use genuine provider names/education POIs only.
   restores overview without changing progress. Sheet snaps synchronise reading state.
   The mobile sheet defaults to 55% of the visual viewport and expands to 65%.
   Keep details scrollable inside that limit, including enlarged text and
-  landscape. The portrait Map Tools bottom panel has its own 50% limit.
+  landscape. Map Tools fits the space below the floating controls.
   Short landscape reading uses named icon controls. Brand/progress remain
   available in Map Tools while reading.
   Default-text layout ranges: below 768px uses a sheet with 16px padding; tablet
@@ -233,7 +232,7 @@ Building labels at zoom 18+ use genuine provider names/education POIs only.
   sheet threshold respond to text enlargement. Home sidebars fit content up to the viewport; lists/readers
   scroll independently. Preserve panel-aware padding without refitting on resize.
 - Change routes only through the planning flow, not buttons inside tree details.
-  Keep Location/Follow and Map tools top-right. The existing mode-3d button belongs
+  Keep Location/Follow and Map tools top-right. The mode-3d radio belongs
   inside Map tools alongside theme selection, never in the floating toolbar.
 - Change walk uses the native route-options disclosure with Choose a walk and
   Return to start on one row. The plan defaults to reliable on-campus GPS and
@@ -257,10 +256,11 @@ Building labels at zoom 18+ use genuine provider names/education POIs only.
   Empty uow-explore to avoid duplicate points. Preserve this through style/context
   recovery; selecting a walk restores the ordinary clustering/collision rules.
   Never renumber trees or move their coordinates to implement this overview.
-- Map Tools uses equal columns for the live progress ring with distance, time
-  and visited count, and a vertical stack of relevant actions. Keep quick basemap
-  and perspective controls. Preserve the mobile Map/Layers/Walk tabs and desktop
-  Advanced settings disclosure. Reuse existing settings IDs and nodes; do not create another settings popup. Map Guide is removed;
+- Map Tools has two tabs at all widths. Map Layers groups visual basemaps,
+  perspective, auto-centring and campus paths. Route and location remain enabled
+  by default subject to saved preferences and permissions. Keep their settings hidden.
+  Walk pairs a 270-degree progress arc and estimates with relevant walk actions.
+  Reset App Data and Welcome & Updates belong below them.
   Fit walk belongs in the inspector heading beside its close button and keeps
   the inspector open, fitting into the remaining map area.
   The sole entry point is map-tools-toggle. Do not reintroduce custom-toggle or a
@@ -270,8 +270,7 @@ Building labels at zoom 18+ use genuine provider names/education POIs only.
   The walk menu remains anchored to its trigger. ResizeObserver repositions only
   open menus; outside dismissal must not move the camera or change the view.
 - Map layers use native radio segments, not selects. Keep each selector on one
-  line, with keyboard-arrow support and visible focus. The basemap has Dark,
-  Light and Aerial options; at constrained enlarged text it uses named icon tabs.
+  line, with keyboard-arrow support and visible focus. Use equal-width Aerial, Light and Dark thumbnails.
   Arrival uses a fixed 30m distance with the existing accuracy and hysteresis
   checks. Clear cache confirms a reset of saved progress, visits, settings and all
   cached photos, including previews. Retain the app shell so it can restart offline.
@@ -325,7 +324,7 @@ live global 3D, lazy aerial buildings, local media and browser-console/HTTP chec
 Run node tools/occlusion-qa.mjs for native screenshot pixel checks of route occlusion
 and visibility outside a building. Pillow is required only for this QA tool.
 Run node tools/popover-qa.mjs for real touch dismissal without navigation and
-in-pane attribution keyboard access/focus restoration.
+in-panel attribution keyboard access/focus restoration.
 Run node tools/ui-audit-qa.mjs for mobile/desktop reading returns, inert mode badges,
 anchored menus at enlarged text, Outdoor warning contrast and collision priorities.
 Run node tools/editorial-qa.mjs for mockup summary/layout, live data, layer/selection
@@ -342,7 +341,7 @@ Run node tools/plant-detail-qa.mjs for native focus-pill edge placement, resourc
 and direct resource links, real photo/poster gallery, pinned reading controls, enlarged
 text, theme restoration and idle label updates.
 Run node tools/progressive-tools-qa.mjs for the progressive inspector, live ring
-and estimates, disclosure keyboard access, original handlers, focus retention,
+and estimates, tab keyboard access, original handlers, focus retention,
 settings persistence and collapsed/expanded responsive layouts.
 Run node tools/adaptive-map-qa.mjs for sidebar ranges, 767/768 and 1023/1024
 transitions, marker/label collision spacing, unchanged geometry, swipe/drag/keyboard

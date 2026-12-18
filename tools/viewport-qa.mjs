@@ -84,11 +84,9 @@ try{
         if(width<768)assert.deepEqual(await c.evaluate('[map.getPadding(),map.getZoom(),map.getBearing()]'),before);
         assert.deepEqual(await c.evaluate('map.getCenter().toArray()'),focus,'opening preserves geographic view');
         assert.ok(await c.evaluate(`(()=>{
-            if(isSheetLayout())$('tools-layers-tab').click();
-            const disclosure=$(isSheetLayout()?'layer-more':'tools-advanced');
-            disclosure.open=true;
+            $('tools-walk-tab').click();
             const field=document.getElementById('clear-photo-cache').getBoundingClientRect();
-            disclosure.open=false;
+            $('tools-map-tab').click();
             return field.height>=44&&field.width>=44;
         })()`),'the cache action retains its touch target');
         if(width===1440)assert.ok(await c.evaluate('map.getPadding().right>map.getPadding().left'),'desktop inspector reserves the right side');
@@ -110,7 +108,7 @@ try{
     await c.evaluate('document.getElementById("map-tools-toggle").click();document.getElementById("mode-3d").click()');await settle();
     assert.equal(await c.evaluate('map.getLayoutProperty("uow-buildings-3d","visibility")'),'visible');
     assert.equal(await c.evaluate('!document.getElementById("buildings-setting")'),true);
-    assert.equal(await c.evaluate('$("mode-3d").getAttribute("aria-checked")'),'true');
+    assert.equal(await c.evaluate('$("mode-3d").checked'),true);
     await assertCentre('3D');
     for(const mode of ['aerial','light','dark']){
         await c.evaluate(`mapView.setBasemap('${mode}')`);await c.waitFor(`mapView.ready&&mapView.basemap==='${mode}'`);await settle();
@@ -118,8 +116,8 @@ try{
         assert.equal(await c.evaluate('!!map.getLayer("uow-campus-boundary-line")'),false);
         await assertCentre(`${mode}: 3D`);
     }
-    await c.evaluate('document.getElementById("mode-3d").click()');await settle();
-    assert.equal(await c.evaluate('$("mode-3d").getAttribute("aria-checked")'),'false');
+    await c.evaluate('document.getElementById("mode-2d").click()');await settle();
+    assert.equal(await c.evaluate('$("mode-3d").checked'),false);
     assert.ok(await c.evaluate('!map.getLayer("uow-buildings-fill")&&!map.getLayer("uow-buildings-3d")'));
     await writeFile('.qa/viewport-tools-desktop.png',Buffer.from((await c.call('Page.captureScreenshot',{format:'png'})).data,'base64'));
     await c.evaluate('closeUtility();showWalkSummary()');

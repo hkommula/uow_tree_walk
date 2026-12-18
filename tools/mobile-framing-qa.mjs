@@ -60,12 +60,17 @@ try{
     await drag('peek',.18);
     assert.deepEqual(await camera(),collapsed);
     await evaluate('$("map-tools-toggle").click()');
-    for(const tab of ['layers','walk','map']){
+    for(const tab of ['walk','map']){
         await evaluate('$("tools-'+tab+'-tab").click()');
         await wait(200);
         assert.ok(await evaluate('$("map-tools").scrollWidth<=$("map-tools").clientWidth+1'));
         assert.deepEqual(await camera(),collapsed);
     }
+    await evaluate('$("tools-walk-tab").click();$("custom-welcome").click()');
+    await waitFor('$("about-modal").classList.contains("show")');
+    await evaluate('$("about-modal-close").click()');
+    assert.ok(await evaluate('!$("map-tools").hidden&&!$("tools-walk-summary").hidden&&document.activeElement===$("custom-welcome")'));
+    assert.deepEqual(await camera(),collapsed);
     await evaluate('closeUtility()');
     for(const [width,height,font] of [[375,812,100],[430,932,100],[390,844,100],[320,568,100],[320,568,200],[640,360,200]]){
         await size(width,height);
@@ -76,23 +81,21 @@ try{
             const panel=$('map-tools'),rect=el=>el.getBoundingClientRect();
             const fits=el=>el.scrollWidth<=el.clientWidth+1;
             const row=buttons=>buttons.every(button=>rect(button).width>=44&&rect(button).height>=44&&
-                Math.abs(rect(button).width-rect(buttons[0]).width)<1&&rect(button).top===rect(buttons[0]).top&&fits(button));
-            const mapCredits=$('tools-map').lastElementChild.matches('.map-attribution')&&panel.querySelectorAll('.map-attribution').length===1;
-            $('tools-layers-tab').click();
-            const layersHeight=rect(panel).height;
+                rect(button).top===rect(buttons[0]).top&&fits(button));
+            const mapCredits=!!panel.querySelector('#tools-map .map-attribution summary');
             $('tools-walk-tab').click();
             const walk=rect(panel);
             const tabs=[...$('tools-tabs').children],actions=[...panel.querySelectorAll('.summary-actions button')];
             const count=panel.querySelector('.tools-progress-count'),estimate=panel.querySelector('.tools-ring-text');
             const ring=rect(panel.querySelector('.tools-ring')),text=rect(estimate);
             return {
-                fits:fits(panel)&&fits(panel.querySelector('.map-tools-title'))&&fits(count)&&fits(estimate),
+                fits:fits(panel)&&fits($('tools-tabs'))&&fits(count)&&fits(estimate),
                 staysOnscreen:Math.abs(walk.bottom-visualViewport.height-visualViewport.offsetTop)<1&&
                     walk.top>=rect(document.querySelector('.map-controls')).bottom,
                 mapCredits,tabs:row(tabs),
                 actions:actions.every((b,i)=>fits(b)&&rect(b).height>=44&&rect(b).left>ring.right&&
                     (!i||rect(b).top>=rect(actions[i-1]).bottom))&&actions.map(b=>b.textContent).join('/')==='Start walk/New walk',
-                progress:Math.abs(ring.width-ring.height)<1&&text.top>ring.top&&text.bottom<ring.bottom&&
+                progress:Math.abs(ring.width*.92-ring.height)<1&&text.top>ring.top&&text.bottom<ring.bottom&&
                     text.left>ring.left&&text.right<ring.right&&ring.width>110,
                 compact:innerWidth>innerHeight?walk.height<=innerHeight-44:walk.height<=innerHeight*.65+1
             };
@@ -147,7 +150,7 @@ try{
     await waitFor('walk.status==="complete"&&$("map-tools").hidden');
     await evaluate(openWalkTab);
     assert.ok(await evaluate(`document.querySelector('.tools-progress-heading h2').textContent==='Walk finished'&&
-        document.querySelector('.tools-ring-text [title]').title.includes('elapsed')&&!document.querySelector('[data-tools-finish]')`));
+        document.querySelector('.tools-estimates').title.includes('elapsed')&&!document.querySelector('[data-tools-finish]')`));
     await evaluate('document.querySelector("#tools-walk-summary .summary-actions button:nth-child(2)").click()');
     assert.ok(await evaluate('walkView==="home"&&walk.status==="preview"&&walk.mode==="quick"'));
     await evaluate(openWalkTab+';document.querySelector("#tools-walk-summary .summary-actions button").click()');
@@ -155,8 +158,8 @@ try{
     await evaluate('pauseWalking();selectWalkMode("quick",false)');
 
     await size(1440,900);
-    await waitFor('!isSheetLayout()&&$("tools-tabs").hidden');
-    await evaluate('$("map-tools-toggle").click()');
+    await waitFor('!isSheetLayout()&&!$("tools-tabs").hidden');
+    await evaluate(openWalkTab);
     assert.ok(await evaluate(`$("map-tools").dataset.placement==="side"&&
         document.querySelector("#tools-walk-summary [data-summary-action]").textContent==="Start walk"&&
         !document.querySelector("[data-tools-finish]")`));

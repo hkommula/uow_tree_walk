@@ -268,24 +268,6 @@
                 <button id="finish-walk" class="walk-flow-button symbol-action" type="button" aria-label="Finish walk" title="Finish walk" hidden><i class="bi bi-flag" aria-hidden="true"></i><span>Finish</span></button>
             </div>
         </section>
-        <div id="custom-panel" class="custom-panel" aria-label="Site customisations">
-            <label class="custom-row"><span><i class="bi bi-cursor" aria-hidden="true"></i> Auto-centre on selection</span><input id="auto-centre-selection" type="checkbox" checked></label>
-            <div id="perspective-setting" class="setting-row"><span id="perspective-label" class="tools-section-label">Map view</span><button id="mode-3d" type="button" role="switch" aria-label="3D campus view" aria-checked="false"><span>2D</span><i aria-hidden="true"></i><span>3D</span></button></div>
-            <div class="more-preferences" role="group" aria-label="Additional preferences">
-            <label class="custom-row campus-path-setting">
-                <span><i class="bi bi-signpost-split" aria-hidden="true"></i> Campus paths</span>
-                <input id="custom-campus-paths" type="checkbox" checked>
-            </label>
-            <div class="custom-row">
-                <span><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reset app data</span>
-                <span class="compact-control"><button id="clear-photo-cache" type="button" aria-label="Clear cache and reset Tree Walk">Clear cache</button></span>
-            </div>
-            <div class="custom-row">
-                <span><i class="bi bi-info-circle" aria-hidden="true"></i> Welcome &amp; updates</span>
-                <span class="compact-control"><button id="custom-welcome" type="button" aria-label="View Welcome and check for updates">View</button></span>
-            </div>
-            </div>
-        </div>
         <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
     </div>
 
@@ -392,40 +374,45 @@
 </div>
 <div id="map-tools" class="utility-popover" hidden role="dialog" aria-labelledby="map-tools-title">
     <div class="popover-heading">
-        <h2 id="map-tools-title" class="map-tools-title"><i class="bi bi-map" aria-hidden="true"></i>Map tools</h2>
+        <h2 id="map-tools-title" class="sr-only">Map tools</h2>
+        <div id="tools-tabs" role="tablist" aria-label="Map tools">
+            <button id="tools-map-tab" role="tab" aria-selected="true" aria-controls="tools-map"><i class="bi bi-layers" aria-hidden="true"></i><span>Map Layers</span></button>
+            <button id="tools-walk-tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="tools-walk-summary"><i class="bi bi-signpost-split" aria-hidden="true"></i><span>Walk</span></button>
+        </div>
         <div class="map-heading-actions">
             <button id="home-view" class="text-btn symbol-action" type="button" aria-label="Fit walk on map" title="Fit walk"><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i></button>
             <button class="settings-btn" type="button" data-close-popover aria-label="Close map tools"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
     </div>
-    <div id="tools-tabs" role="tablist" aria-label="Map tools" hidden>
-        <button id="tools-map-tab" role="tab" aria-controls="tools-map"><i class="bi bi-map" aria-hidden="true"></i>Map</button>
-        <button id="tools-layers-tab" role="tab" aria-controls="tools-layers"><i class="bi bi-layers" aria-hidden="true"></i>Layers</button>
-        <button id="tools-walk-tab" role="tab" aria-controls="tools-walk-summary"><i class="lucide-icon lucide-footprints" aria-hidden="true"></i>Walk</button>
-    </div>
-    <section id="tools-layers" aria-labelledby="tools-layers-tab" hidden>
-        <label class="custom-row"><span><i class="bi bi-crosshair" aria-hidden="true"></i> Location</span><input id="location-layer" type="checkbox"></label>
-        <details id="layer-more"><summary>More options</summary></details>
-    </section>
-    <section id="tools-walk-summary" aria-label="Your walk"></section>
-    <section id="tools-map" class="map-layer-settings" aria-labelledby="map-layers-heading">
-        <h3 id="map-layers-heading" class="sr-only">Map layers</h3>
-        <div class="quick-map-controls">
-            <div class="tools-basemap-setting">
-                <span id="basemap-label" class="tools-section-label">Map appearance</span>
-                <div id="basemap" class="segmented-control ui-tabs" role="radiogroup" aria-labelledby="basemap-label">
-                    <label title="Aerial imagery"><input type="radio" name="basemap" value="aerial" aria-label="Aerial imagery" checked><span><i class="bi bi-layers segment-icon" aria-hidden="true"></i><span class="segment-text">Aerial</span></span></label>
-                    <label title="UOW Midnight Explorer"><input type="radio" name="basemap" value="dark" aria-label="Dark: UOW Midnight Explorer"><span><i class="bi bi-moon segment-icon" aria-hidden="true"></i><span class="segment-text">Dark</span></span></label>
-                    <label title="Outdoor light map"><input type="radio" name="basemap" value="light" aria-label="Light: Outdoor map"><span><i class="bi bi-sun segment-icon" aria-hidden="true"></i><span class="segment-text">Light</span></span></label>
-                </div>
-            </div>
-            <div id="tools-perspective-slot"></div>
+    <section id="tools-map" role="tabpanel" aria-labelledby="tools-map-tab">
+        <div id="basemap" role="radiogroup" aria-label="Map appearance">
+            <label><input type="radio" name="basemap" value="aerial" checked><span>Aerial</span></label>
+            <label><input type="radio" name="basemap" value="light"><span>Light</span></label>
+            <label><input type="radio" name="basemap" value="dark"><span>Dark</span></label>
         </div>
-        <details id="tools-advanced" class="tools-advanced"><summary><i class="bi bi-sliders" aria-hidden="true"></i><span>Advanced settings</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
-        <div class="tools-advanced-content"><div id="tools-settings-slot"></div><div class="tools-layer-options">
-        <div class="setting-row layer-setting"><span id="route-layer-label" class="setting-label"><i class="lucide-icon lucide-route" aria-hidden="true"></i> Walk route</span><div id="layer-route" class="segmented-control ui-tabs" role="radiogroup" aria-labelledby="route-layer-label"><label><input type="radio" name="route-layer" value="on" checked><span>On</span></label><label><input type="radio" name="route-layer" value="off"><span>Off</span></label></div></div>
-        </div></div></details>
-        <details class="map-attribution"><summary><span class="tools-section-label">Attribution</span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary><div id="map-attribution-content"><p>Paths © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></p></div></details>
+        <div id="perspective-setting">
+            <span id="perspective-label">Perspective</span>
+            <div role="radiogroup" aria-labelledby="perspective-label">
+                <label><input id="mode-2d" type="radio" name="perspective" checked><span>2D</span></label>
+                <label><input id="mode-3d" type="radio" name="perspective"><span>3D</span></label>
+            </div>
+        </div>
+        <div id="custom-panel"><label class="custom-row"><span><i class="bi bi-cursor" aria-hidden="true"></i> Auto-centre on selection</span><input id="auto-centre-selection" type="checkbox" checked></label>
+            <label class="custom-row campus-path-setting">
+                <span><i class="bi bi-signpost-split" aria-hidden="true"></i> Campus paths</span>
+                <input id="custom-campus-paths" type="checkbox" checked>
+            </label>
+        </div>
+        <details class="map-attribution">
+            <summary><i class="bi bi-info-circle" aria-hidden="true"></i> Map attribution</summary>
+            <div id="map-attribution-content"><p>Paths © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a></p></div>
+        </details>
+    </section>
+    <section id="tools-walk-summary" role="tabpanel" aria-labelledby="tools-walk-tab" hidden>
+        <div class="tools-utilities">
+            <button id="clear-photo-cache" type="button"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Reset App Data</button>
+            <button id="custom-welcome" type="button"><i class="bi bi-info-circle" aria-hidden="true"></i>Welcome &amp; Updates</button>
+        </div>
     </section>
 </div>
 <div id="walk-menu" class="utility-popover" hidden role="dialog" aria-label="Walk menu">
@@ -455,7 +442,7 @@
             </div>
             <h2 id="passport-title">Tree Passport</h2>
         </div>
-        <div class="passport-heading">
+        <div class="passport-visit">
             <div id="passport-progress" role="progressbar" aria-label="Passport completion"
                  aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
                 <svg viewBox="0 0 44 44" aria-hidden="true" focusable="false">
@@ -465,15 +452,17 @@
                 <span aria-hidden="true">0%</span>
             </div>
             <div class="passport-tally"><strong id="passport-count"></strong><span>Visited</span></div>
+        </div>
+        <dl class="passport-metrics">
+            <div><dt>Walks<span class="sr-only"> completed</span></dt><dd><i class="lucide-icon lucide-footprints" aria-hidden="true"></i><span id="passport-walks"></span></dd></div>
+            <div><dt>Families<span class="sr-only"> discovered</span></dt><dd><span id="passport-families"></span></dd></div>
+            <div><dt>Favourites</dt><dd><span id="passport-hearts"></span></dd></div>
+        </dl>
+        <div class="passport-actions">
             <button id="share-passport" type="button" aria-label="Share passport" title="Share passport"
                     aria-controls="passport-export" aria-expanded="false"><i class="bi bi-share" aria-hidden="true"></i></button>
             <button id="close-passport" type="button" aria-label="Close Tree Passport" autofocus><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </div>
-        <dl class="passport-metrics">
-            <div><dt>Families<span class="sr-only"> discovered</span></dt><dd><i class="bi bi-tree" aria-hidden="true"></i><span id="passport-families"></span></dd></div>
-            <div><dt>Walks<span class="passport-walks-suffix"> completed</span></dt><dd><i class="lucide-icon lucide-footprints" aria-hidden="true"></i><span id="passport-walks"></span></dd></div>
-            <div><dt>Favourites</dt><dd><i class="bi bi-heart" aria-hidden="true"></i><span id="passport-hearts"></span></dd></div>
-        </dl>
     </header>
     <div id="passport-export" hidden>
         <p id="passport-export-status" role="status"></p>
@@ -913,9 +902,8 @@ function bindCustomSettings() {
         syncCampusPathsLayer();
     });
 
-    document.getElementById('custom-welcome')?.addEventListener('click', () => {
-        closeUtility(true);
-        openAboutModal();
+    document.getElementById('custom-welcome')?.addEventListener('click', event => {
+        openAboutModal(event.currentTarget);
     });
 }
 
@@ -1181,9 +1169,10 @@ function updateDetailMiniCoords(tree) {
 }
 function fitDetailSheetToContent() { if(isSheetLayout())setSheetState('half'); }
 
-function openAboutModal() {
+function openAboutModal(opener = document.activeElement) {
     const modal = document.getElementById('about-modal');
-    dialogReturnFocus = document.activeElement;
+    dialogReturnFocus = opener;
+    document.getElementById('map-tools').inert = true;
     modal?.classList.add('show');
     document.getElementById('about-modal-body').scrollTop = 0;
     document.getElementById('about-modal-close')?.focus();
@@ -1194,6 +1183,7 @@ function closeAboutModal() {
     if (!wasOpen) return;
     try { localStorage.setItem(WELCOME_SEEN_KEY, 'true'); } catch (e) {}
     document.getElementById('about-modal')?.classList.remove('show');
+    document.getElementById('map-tools').inert = false;
     dialogReturnFocus?.focus({preventScroll:true});
 }
 

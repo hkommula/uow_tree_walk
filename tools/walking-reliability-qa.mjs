@@ -275,7 +275,7 @@ try{
     let acceptReset=false;
     c.on('Page.javascriptDialogOpening',()=>void call('Page.handleJavaScriptDialog',{accept:acceptReset}));
     await click('map-tools-toggle');
-    await evaluate('if(isSheetLayout()){$("tools-layers-tab").click();$("layer-more").open=true}else $("tools-advanced").open=true');
+    await evaluate('$("tools-walk-tab").click()');
     await click('clear-photo-cache');
     assert.equal(await evaluate('localStorage.getItem(WALK_KEY)'),savedWalk,'cancelling keeps the current walk');
     acceptReset=true;

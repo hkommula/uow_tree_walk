@@ -55,19 +55,19 @@ try{
         await c.evaluate('pauseWalking();showHome();');await settle();
         console.log(`${width}px: real map touches dismiss popups and preserve view, selection, sheet, camera and walking state.`);
     }
-    await c.evaluate('document.getElementById("map-tools-toggle").click();if(isSheetLayout())$("tools-map-tab").click();document.querySelector(".map-attribution summary").focus()');
+    await c.evaluate('$("map-tools-toggle").click();document.querySelector(".map-attribution summary").focus()');
     assert.equal(await c.evaluate('document.querySelector(".map-attribution").open'),false);
     await c.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',text:'\r',unmodifiedText:'\r',windowsVirtualKeyCode:13});
     await c.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13});
     assert.equal(await c.evaluate('document.querySelector(".map-attribution").open'),true);
     await c.evaluate('document.querySelector("#map-attribution-content a").focus()');
     assert.equal(await c.evaluate('!!document.querySelector(".maplibregl-ctrl-attrib-button")'),false);
-    assert.ok(await c.evaluate('document.activeElement.closest(".map-layer-settings")'));
+    assert.ok(await c.evaluate('!!document.activeElement.closest(".map-attribution")'));
     await c.call('Input.dispatchKeyEvent',{type:'keyDown',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
     await c.call('Input.dispatchKeyEvent',{type:'keyUp',key:'Tab',code:'Tab',windowsVirtualKeyCode:9});
-    assert.equal(await c.evaluate('document.getElementById("map-tools").hidden'),false,'reading credits keeps the inspector open');
-    await c.evaluate('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}))');
-    assert.equal(await c.evaluate('document.activeElement===document.getElementById("map-tools-toggle")'),true);
+    assert.equal(await c.evaluate('document.getElementById("map-tools").hidden'),false,'credits remain inside Map Tools');
+    await c.evaluate('document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}))');
+    assert.equal(await c.evaluate('document.activeElement===document.querySelector(".map-attribution summary")'),true);
     assert.deepEqual(c.errors,[]);
-    console.log('In-panel provider credits, keyboard access and inspector focus restoration passed.');
+    console.log('Map Layers provider credits, keyboard access and inspector focus restoration passed.');
 }finally{c.close();}

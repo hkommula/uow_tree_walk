@@ -141,10 +141,13 @@ try {
             const metrics=dialog.querySelector('.passport-bar .passport-metrics');
             const stats=[...metrics.children].map(stat=>stat.getBoundingClientRect());
             const bar=dialog.querySelector('.passport-bar');
+            const columns=[...bar.children].map(col=>col.getBoundingClientRect());
             const brand=dialog.querySelector('.passport-brand');
-            const top=dialog.querySelector('.passport-heading');
+            const visit=dialog.querySelector('.passport-visit');
             const arc=dialog.querySelector('.passport-ring-fill');
-            const compact=dialog.clientWidth<=520;
+            const actions=dialog.querySelector('.passport-actions');
+            const share=$('share-passport').getBoundingClientRect();
+            const available=columns.slice(0,3).reduce((sum,col)=>sum+col.width,0);
             const labelFits=label=>{
                 const range=document.createRange();
                 range.selectNode(label.firstChild);
@@ -156,11 +159,13 @@ try {
             last.scrollIntoView({block:'end',behavior:'instant'});
             const r=last.getBoundingClientRect();
             return {inside:box.left>=0&&box.top>=0&&box.right<=innerWidth+1&&box.bottom<=innerHeight+1,
-                statColumns:stats.length===3&&stats.every(stat=>stat.top>=ring.bottom&&stat.top===stats[0].top&&Math.abs(stat.width-stats[0].width)<1),
-                separateLogo:logo.width>0&&logo.bottom<heading.top&&heading.right<=ring.left&&metrics.scrollWidth<=metrics.clientWidth+1,
-                compactHeader:!compact||(Math.abs(brand.offsetWidth/(brand.offsetWidth+top.offsetWidth)-.32)<.01&&
-                    getComputedStyle(brand).borderInlineEndWidth==='1px'&&
-                    bar.offsetHeight<100&&top.scrollWidth<=top.clientWidth&&[...metrics.querySelectorAll('dt')].every(labelFits)),
+                statColumns:stats.length===3&&stats.every((stat,i)=>!i||stat.top>=stats[i-1].bottom)&&
+                    [...metrics.querySelectorAll('dt')].every(labelFits)&&metrics.scrollWidth<=metrics.clientWidth+1,
+                separateLogo:logo.width>0&&logo.bottom<heading.top&&heading.right<=ring.left&&
+                    ring.bottom<=$('passport-count').getBoundingClientRect().top&&visit.scrollWidth<=visit.clientWidth+1,
+                compactHeader:columns.length===4&&[40,25,30].every((weight,i)=>Math.abs(columns[i].width-available*weight/95)<1)&&
+                    Math.abs(actions.offsetWidth-Math.max(44,columns.reduce((sum,col)=>sum+col.width,0)*15/110))<1&&
+                    share.left===close.left&&share.bottom<=close.top&&share.height>=44&&bar.offsetHeight<=100,
                 arc:arc.getTotalLength()>89&&arc.getTotalLength()<90&&getComputedStyle(arc).strokeLinecap==='round'&&
                     getComputedStyle(arc).strokeWidth==='3px',
                 overflow:body.scrollWidth>body.clientWidth+1,controls:hits.map(b=>b.textContent.trim()),

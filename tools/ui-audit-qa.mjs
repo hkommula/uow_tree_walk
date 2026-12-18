@@ -47,7 +47,7 @@ try{
         assert.deepEqual(await snapshot(),state,'reading round trip retains route, timing, target and visits');
         await c.evaluate('document.getElementById("walk-menu-toggle").click();');await checkPopup('walk-menu');
         await c.evaluate('closeUtility();document.getElementById("map-tools-toggle").click();');await checkPopup('map-tools');
-        await c.evaluate('if(isSheetLayout()){$("tools-layers-tab").click();$("layer-more").open=true}else $("tools-advanced").open=true');await checkPopup('map-tools');
+        await c.evaluate('$("tools-walk-tab").click()');await checkPopup('map-tools');
         assert.ok(await c.evaluate('!document.getElementById("map-tools").hidden&&document.getElementById("clear-photo-cache").getClientRects().length'));
         await c.evaluate('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));document.getElementById("map-tools-toggle").click();');await checkPopup('map-tools');
         await c.evaluate('closeUtility();');
@@ -72,7 +72,7 @@ try{
     assert.equal(await c.evaluate('locationTracker.isTracking()'),false,'denied GPS stays off');
     await c.evaluate('document.getElementById("map-tools-toggle").click();document.getElementById("mode-3d").click();');await settle();
     assert.equal(await c.evaluate('mapView.settings.threeD'),true);
-    await c.evaluate('document.getElementById("mode-3d").click();closeUtility();');
+    await c.evaluate('document.getElementById("mode-2d").click();closeUtility();');
     for(const width of [320,390,1440]){
         await c.call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<900});
         await c.evaluate('document.documentElement.style.fontSize="200%";scheduleLayout();');await settle();

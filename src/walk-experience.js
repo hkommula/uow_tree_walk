@@ -56,8 +56,6 @@ function symbolMetric(icon,value,description){
     return `<span class="symbol-metric" role="img" aria-label="${escapeHTML(label)}" title="${escapeHTML(label)}">${actionHTML(icon)}<span aria-hidden="true">${escapeHTML(String(value))}</span></span>`;
 }
 // One inspector, with the original settings controls and event handlers intact.
-$('tools-settings-slot').append($('custom-panel'));
-$('tools-perspective-slot').append($('perspective-setting'));
 const motionOK=()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 
@@ -95,7 +93,7 @@ async function clearCachedTreeWalkData(){
     }finally{clearTimeout(timeout);channel.port1.close();}
 }
 async function clearTreeWalkCache(){
-    if(resettingTreeWalk||!window.confirm('Clear Tree Walk cache? This resets walk progress, visited trees, passport stamps, favourites, settings and cached photos on this device.'))return;
+    if(resettingTreeWalk||!window.confirm('Reset app data? This clears walk progress, visited trees, passport stamps, favourites, settings and cached photos on this device.'))return;
     const button=$('clear-photo-cache');
     mapView.resetting=resettingTreeWalk=button.disabled=true;
     try{
@@ -311,18 +309,21 @@ function positionPopover(panel,anchor){
         panel.dataset.placement='bottom';
         const viewportBottom=(viewport?.offsetTop||0)+(viewport?.height||innerHeight);
         const controls=document.querySelector('.map-controls').getBoundingClientRect();
-        const available=Math.max(0,viewportBottom-controls.bottom-Math.min(space,8));
+        const viewportHeight=viewport?.height||innerHeight;
+        const heightLimit=(viewport?.width||innerWidth)<viewportHeight ? viewportHeight*.65 : viewportHeight;
+        const available=Math.max(0,Math.min(heightLimit,viewportBottom-controls.bottom-Math.min(space,8)));
         set('left',`${viewport?.offsetLeft||0}px`);
         set('inlineSize',`${viewport?.width||innerWidth}px`);
         set('blockSize','');
         set('maxBlockSize',`${available}px`);
-        set('top',`${viewportBottom-panel.getBoundingClientRect().height}px`);
+        const height=panel.getBoundingClientRect().height;
+        set('top',`${viewportBottom-height}px`);
         return;
     }
     set('blockSize','');
     // A landscape menu can sit beside the focus point without panning the map.
     const menuWidth=isSheetLayout()&&right-left>bottom-top?Math.max(14*rem,(right-left)*.44):21*rem;
-    set('inlineSize',`${Math.max(0,Math.min(inspector?30*rem:menuWidth,right-left))}px`);
+    set('inlineSize',`${Math.max(0,Math.min(inspector?Math.min(400,25*rem):menuWidth,right-left))}px`);
     set('maxBlockSize',`${Math.max(0,bottom-top)}px`);
     if(inspector){
         panel.dataset.placement='side';
@@ -339,9 +340,9 @@ function positionPopover(panel,anchor){
     }
     const rect=anchor.getBoundingClientRect(),box=panel.getBoundingClientRect();
     const above=Math.max(0,rect.top-space-top),below=Math.max(0,bottom-rect.bottom-space);
-    // In portrait reading, keep the menu over the sheet when there is room for
+    // While reading, keep the menu over the sheet when there is room for
     // scrolling actions below its trigger, preserving the map above it.
-    const readingBelow=panel.id==='walk-menu'&&isSheetLayout()&&document.body.classList.contains('tree-card-open')&&(bottom-top)>(right-left)*.9&&below>=88;
+    const readingBelow=panel.id==='walk-menu'&&isSheetLayout()&&document.body.classList.contains('tree-card-open')&&below>=88;
     const useAbove=!readingBelow&&(box.height<=above||(box.height>below&&above>below));
     const available=useAbove?above:below;
     set('maxBlockSize',`${Math.max(0,available)}px`);
@@ -350,7 +351,8 @@ function positionPopover(panel,anchor){
     set('top',`${Math.max(top,Math.min(useAbove?rect.top-space-height:rect.bottom+space,bottom-height))}px`);
 }
 const toolTabs=[...$('tools-tabs').children];
-const layerContent=document.querySelector('.tools-advanced-content');
+const attribution=document.querySelector('.map-attribution');
+attribution.addEventListener('toggle',positionOpenPopovers);
 let pendingToolsVisit=null;
 function selectToolTab(selected){
     for(const tab of toolTabs){
@@ -360,51 +362,32 @@ function selectToolTab(selected){
         $(tab.getAttribute('aria-controls')).hidden=!active;
     }
     syncFinishWalkButton();
-    $('location-layer').checked=locationTracker.isTracking();
     $('map-tools').scrollTop=0;
     positionOpenPopovers();
     celebrateToolsVisit();
 }
 function syncToolLayout(mobile){
-    if($('tools-tabs').hidden===!mobile)return;
-    $('tools-tabs').hidden=!mobile;
-    $('tools-advanced').hidden=mobile;
-    for(const tab of toolTabs){
-        const panel=$(tab.getAttribute('aria-controls'));
-        panel.hidden=panel.id==='tools-layers';
-        if(mobile)panel.setAttribute('role','tabpanel');
-        else panel.removeAttribute('role');
-    }
-    const preferences=document.querySelector('.more-preferences');
     const field=$('walk-mode').closest('label');
-    if(mobile){
-        document.querySelector('.walk-overview').prepend(field);
-        $('layer-more').append($('auto-centre-selection').closest('label'),...preferences.querySelectorAll('.custom-row:not(.campus-path-setting)'));
-        $('tools-layers').prepend(layerContent);
-        selectToolTab(toolTabs[0]);
-    }else{
-        $('route-options').querySelector('.planner-row').prepend(field);
-        $('custom-panel').prepend($('auto-centre-selection').closest('label'));
-        preferences.append(...$('layer-more').querySelectorAll('.custom-row'));
-        $('tools-advanced').append(layerContent);
-    }
-    renderWalkSummaries();
+    const parent=document.querySelector(mobile?'.walk-overview':'#route-options .planner-row');
+    if(field.parentElement!==parent)parent.prepend(field);
 }
 toolTabs.forEach((tab,index)=>{
     tab.onclick=()=>selectToolTab(tab);
     tab.onkeydown=event=>{
-        const next={ArrowLeft:(index+2)%3,ArrowRight:(index+1)%3,Home:0,End:2}[event.key];
+        const next={ArrowLeft:1-index,ArrowRight:1-index,Home:0,End:1}[event.key];
         if(next===undefined)return;
         event.preventDefault();
         selectToolTab(toolTabs[next]);
         toolTabs[next].focus();
     };
 });
-$('location-layer').onchange=event=>{
-    const enabled=event.target.checked;
-    saveLocationPreference(enabled);
-    if(enabled)locationTracker.start();else locationTracker.stop();
-};
+attribution.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&attribution.open){
+        event.stopPropagation();
+        attribution.open=false;
+        attribution.querySelector('summary').focus();
+    }
+});
 function positionOpenPopovers(){
     if(openUtility)positionPopover(openUtility.panel,openUtility.toggle);
 }
@@ -414,7 +397,8 @@ function toggleUtility(panelId,toggleId){
     if(wasOpen)return;
     if(panelId==='map-tools'){
         renderWalkSummaries();
-        if(isSheetLayout())selectToolTab(toolTabs[0]);
+        attribution.open=false;
+        selectToolTab(toolTabs[0]);
     }
     if(panelId==='walk-menu'){
         // At large text sizes the guidance card can scroll under its sticky row.
@@ -999,12 +983,19 @@ function walkSummaryHTML(compact=false){
         const percent=progress.total?100*progress.done/progress.total:0;
         return `<div class="tools-progress-heading"><h2 class="tools-section-label">${heading}</h2><span class="summary-save" data-saved="${walkSaveAvailable}" role="img" aria-label="${saved}" title="${saved}">${actionHTML('phone')}<i class="save-indicator bi bi-${walkSaveAvailable?'check-circle-fill':'dash-circle-fill'}" aria-hidden="true"></i></span></div>
         <div class="tools-progress">
-            <div class="tools-ring" role="progressbar" aria-label="Trees visited" aria-valuemin="0" aria-valuemax="${progress.total}" aria-valuenow="${progress.done}" aria-valuetext="${progress.done} of ${progress.total} trees visited" style="--visited:${percent}%"></div>
+            <svg class="tools-ring" viewBox="0 0 100 92" role="progressbar" aria-label="Trees visited" aria-valuemin="0" aria-valuemax="${progress.total}" aria-valuenow="${progress.done}" aria-valuetext="${progress.done} of ${progress.total} trees visited">
+                <defs><linearGradient id="walk-gradient" x2="1" y2="0"><stop stop-color="var(--progress-start)"/><stop offset="1" stop-color="var(--progress-end)"/></linearGradient></defs>
+                <path d="M19.59 78.41 A43 43 0 1 1 80.41 78.41"/>
+                <path d="M19.59 78.41 A43 43 0 1 1 80.41 78.41" stroke="url(#walk-gradient)" pathLength="100" stroke-dasharray="${percent} 100" opacity="${percent?1:0}"/>
+            </svg>
             <div class="tools-ring-text">
+                <span class="tools-progress-count"><strong>${progress.done}/${progress.total}</strong></span>
+                <span>${actionHTML('tree','visited')}</span>
+            </div>
+            <div class="tools-estimates" title="${description}">
                 <span class="sr-only">${description}</span>
-                <span title="${description}">${escapeHTML(distance)}</span>
-                <span title="${description}">${escapeHTML(time)}</span>
-                <span class="tools-progress-count"><strong>${progress.done}/${progress.total}</strong> trees</span>
+                <span>${actionHTML('footprints',escapeHTML(distance))}</span>
+                <span>${actionHTML('clock',escapeHTML(time))}</span>
             </div>
         </div>
         <div class="summary-actions">
@@ -1048,7 +1039,7 @@ function renderWalkSummaries(){
             const doc=document.createElement('div');doc.innerHTML=html;
             for(const selector of ['.tools-progress-heading','.tools-progress','.summary-actions']){
                 const current=panel.querySelector(selector),next=doc.querySelector(selector);
-                if(!current)panel.append(next);
+                if(!current)panel.querySelector('.tools-utilities').before(next);
                 else if(current.outerHTML!==next.outerHTML){
                     const restore=current.contains(document.activeElement);
                     current.replaceWith(next);
@@ -1375,13 +1366,14 @@ function applyWalkingPreferences(){
     document.body.classList.toggle('outdoor',walkingPreferences.outdoor);
     document.body.dataset.mapTheme=mapView.basemap;
     $('auto-centre-selection').checked=walkingPreferences.autoCentreSelection;
-    const selected={basemap:mapView.basemap,'layer-route':mapView.settings.route?'on':'off'};
-    for(const [id,value]of Object.entries(selected))for(const input of $(id).querySelectorAll('input')){
-        input.checked=input.value===value&&(id!=='basemap'||!mapView.localStyle);input.disabled=!map||mapView.contextLost;
+    const unavailable=!map||mapView.contextLost;
+    for(const input of $('basemap').querySelectorAll('input')){
+        input.checked=input.value===mapView.basemap&&!mapView.localStyle;
+        input.disabled=unavailable;
     }
-    $('mode-3d').setAttribute('aria-checked',String(mapView.settings.threeD));
-    $('mode-3d').title=mapView.settings.threeD?'Switch to 2D overhead view':'Switch to 3D campus view';
-    $('mode-3d').disabled=!map||mapView.contextLost;
+    $('mode-2d').checked=!mapView.settings.threeD;
+    $('mode-3d').checked=mapView.settings.threeD;
+    $('mode-2d').disabled=$('mode-3d').disabled=unavailable;
     $('map-north').disabled=!map||mapView.contextLost;
 }
 function saveWalkingPreferences(){try{localStorage.setItem(WALK_PREFS_KEY,JSON.stringify(walkingPreferences));}catch{}applyWalkingPreferences();}
@@ -1428,11 +1420,10 @@ function updateAdaptiveLayout(){
     const locationLabel=sheet?'Locate me and follow my location':locationTracker.isTracking()?'Stop location tracking':'Track my location';
     gpsButton.setAttribute('aria-label',locationLabel);
     gpsButton.title=locationLabel;
-    $('location-layer').checked=locationTracker.isTracking();
     // Measure the vertical layout independently of the current compact layout;
     // otherwise the horizontal zoom pair makes this threshold oscillate.
     const verticalTools=visibleTools.reduce((height,child)=>height+(child.classList.contains('map-zoom-group')?rem*6:Math.max(rem*2.75,child.offsetHeight)),0)+Math.max(0,visibleTools.length-1)*rem*.5;
-    const compact=sheet&&(sheetState==='expanded'||h-sheetHeights().half<verticalTools+rem*2);
+    const compact=sheet&&(!$('map-tools').hidden||sheetState==='expanded'||h-sheetHeights().half<verticalTools+rem*2);
     document.body.classList.toggle('compact-map',compact);
     let browserScrollAll=false;
     if(walkView==='browse'){
@@ -1570,12 +1561,15 @@ $('finish-walk-confirm').onclose=event=>{
 };
 for(const button of document.querySelectorAll('[data-close-popover]'))button.onclick=()=>closeUtility(true);
 document.addEventListener('pointerdown',event=>{
+    if($('about-modal').contains(event.target))return;
     if(openUtility&&!openUtility.panel.contains(event.target)&&!openUtility.toggle.contains(event.target)&&!$('finish-walk').contains(event.target))closeUtility();
 });
 $('basemap').onchange=event=>{if(event.target.checked)mapView.setBasemap(event.target.value);};
-$('layer-route').onchange=event=>{if(event.target.checked)mapView.setRouteVisible(event.target.value==='on');};
 $('auto-centre-selection').onchange=event=>{walkingPreferences.autoCentreSelection=event.target.checked;saveWalkingPreferences();};
-$('mode-3d').onclick=()=>{pauseFollow();mapView.set3D(!mapView.settings.threeD);};
+$('perspective-setting').onchange=()=>{
+    pauseFollow();
+    mapView.set3D($('mode-3d').checked);
+};
 window.addEventListener('treewalk:mapsettings',()=>applyWalkingPreferences());
 window.addEventListener('treewalk:mapavailability',()=>applyWalkingPreferences());
 $('walk-return').onchange=event=>{

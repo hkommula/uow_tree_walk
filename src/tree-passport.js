@@ -54,7 +54,7 @@ const TreePassport = (() => {
         }
         $('passport-count').textContent = count + ' / ' + total;
         const progress = $('passport-progress');
-        progress.style.setProperty('--passport-percent', percent);
+        progress.style.setProperty('--passport-percent', total ? 100 * count / total : 0);
         progress.setAttribute('aria-valuenow', percent);
         progress.setAttribute('aria-valuetext', percent + ' percent, ' + count + ' of ' + total + ' trees visited');
         progress.querySelector('span').textContent = percent + '%';

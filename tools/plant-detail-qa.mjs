@@ -203,7 +203,7 @@ try{
     await panTree(374,locationY);
     await c.waitFor('!mapView.labelFrame&&!map.isMoving()');
     assert.ok(await c.evaluate('mapView.focusLabel.hidden'),'the pill hides when the location control covers its only available side');
-    await c.evaluate('document.querySelector(".map-controls").style.visibility="hidden"');
+    await c.evaluate('document.querySelectorAll(".map-controls").forEach(el=>el.style.visibility="hidden")');
     for(const [x,y]of [[16,16],[374,16],[16,mapBottom-32],[374,mapBottom-32],[195,210]]){
         await panTree(x,y);
         const pill=await c.evaluate(`(()=>{
@@ -213,7 +213,7 @@ try{
         })()`);
         assert.ok(!pill.hidden&&pill.left>=0&&pill.right<=390&&pill.top>=0&&pill.bottom<=mapBottom&&pill.centred,JSON.stringify({x,y,pill}));
     }
-    await c.evaluate('document.querySelector(".map-controls").style.visibility=""');
+    await c.evaluate('document.querySelectorAll(".map-controls").forEach(el=>el.style.visibility="")');
     await c.evaluate('findTreeOnMap(activeTree.id,false)');await settle();
     await c.evaluate('mapView.focusLabel.click()');assert.deepEqual(await c.evaluate('({route:currentRoute.map(t=>t.key),visited:[...visitedStops],target:walk.target})'),state,'label click preserves walk');
     for(const mode of ['light','aerial','dark']){
@@ -255,7 +255,7 @@ try{
     assert.ok(await c.evaluate('document.querySelector("#stat-dist").parentElement.querySelector(".lucide-footprints")!==null'));
     await c.evaluate('userLoc=null;showWalkSummary()');assert.ok(await c.evaluate('!!document.querySelector("#walk-summary .lucide-footprints")'));
     await c.evaluate('document.getElementById("map-tools-toggle").click();$("tools-walk-tab").click()');
-    assert.ok(await c.evaluate('document.querySelector(".tools-ring-text").textContent.includes($("stat-dist").textContent)'));
+    assert.ok(await c.evaluate('document.querySelector(".tools-estimates").textContent.includes($("stat-dist").textContent)'));
     assert.ok(await c.evaluate('fetch("src/icons/footprints.svg").then(r=>r.ok)'));
     assert.equal(await c.evaluate('locationTracker.isTracking()'),false);
     assert.deepEqual(c.errors,[]);console.log('Single cropped preview, full original, pinch and pan, fitted viewports, dismissal and active walk preservation passed.');

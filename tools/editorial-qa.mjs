@@ -19,11 +19,11 @@ try{
     await c.evaluate('mapView.boundaryReady');
     const limits=await c.evaluate('map.getMaxBounds().toArray()');
     assert.deepEqual(limits,await c.evaluate('CampusScene.expandedBounds(mapView.boundary,2)'));
-    assert.equal(await c.evaluate('document.querySelectorAll(".segmented-control select").length'),0);
+    assert.equal(await c.evaluate('document.querySelectorAll("#tools-map [role=radiogroup] select").length'),0);
     // Native radio arrows operate the pills, including asynchronous style loads.
     await c.evaluate('document.querySelector("#basemap input:checked").focus()');
-    await c.call('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
-    await c.call('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+    await c.call('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowLeft',code:'ArrowLeft',windowsVirtualKeyCode:37});
+    await c.call('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowLeft',code:'ArrowLeft',windowsVirtualKeyCode:37});
     await c.waitFor('mapView.ready&&mapView.basemap==="light"');
     for(const mode of ['aerial','dark']){
         await c.evaluate(`document.querySelector('#basemap input[value="${mode}"]').click()`);
@@ -31,7 +31,7 @@ try{
         assert.equal(await c.evaluate('document.querySelector("#basemap input:checked").value'),mode);
         assert.deepEqual(await c.evaluate('map.getMaxBounds().toArray()'),limits);
     }
-    const openLayers=()=>c.evaluate('if(isSheetLayout()){$("tools-layers-tab").click();$("layer-more").open=true}else $("tools-advanced").open=true');
+    const openLayers=()=>c.evaluate('$("tools-map-tab").click()');
     const state=()=>c.evaluate('({route:currentRoute.map(t=>t.key),target:walk.target,skipped:[...walk.skipped],visited:[...visitedStops],elapsed:walk.elapsed})');
     const original=await state();
     for(const [width,height] of [[320,640],[375,812],[430,932],[640,360],[768,1024],[1440,960]]){
@@ -47,8 +47,10 @@ try{
         const inspector=await c.evaluate(`(()=>{const el=document.getElementById('map-tools'),r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:visualViewport.height,overflow:el.scrollWidth>el.clientWidth}})()`);
         assert.ok(inspector.left>=0&&inspector.top>=0&&inspector.right<=width+1&&inspector.bottom<=inspector.height+1,JSON.stringify(inspector));
         assert.equal(inspector.overflow,false,`${width}: inspector overflow`);
-        assert.ok(await c.evaluate('document.getElementById("clear-photo-cache").getBoundingClientRect().height>=44'));
-        const segments=await c.evaluate(`[...document.querySelectorAll('.segmented-control')].map(group=>{if(isSheetLayout())$(group.id==='basemap'?'tools-map-tab':'tools-layers-tab').click();const r=[...group.querySelectorAll('label')].map(el=>el.getBoundingClientRect());return {id:group.id,singleLine:r.every(b=>Math.abs(b.top-r[0].top)<1),touch:r.every(b=>b.width>=43&&b.height>=43)}})`);
+        await c.evaluate('$("tools-walk-tab").click()');
+        assert.ok(await c.evaluate('$("clear-photo-cache").getBoundingClientRect().height>=44'));
+        await openLayers();
+        const segments=await c.evaluate(`[...document.querySelectorAll('#tools-map [role=radiogroup]')].map(group=>{const r=[...group.querySelectorAll('label')].map(el=>el.getBoundingClientRect());return {id:group.id,singleLine:r.every(b=>Math.abs(b.top-r[0].top)<1),touch:r.every(b=>b.width>=43&&b.height>=43)}})`);
         for(const segment of segments){assert.ok(segment.singleLine,`${width}: ${segment.id} single line`);assert.ok(segment.touch,`${width}: ${segment.id} touch targets`);}
         assert.deepEqual(await c.evaluate('map.getMaxBounds().toArray()'),limits,'geographic limits do not change with screen size');
         assert.deepEqual(await state(),original,'reading tools never resets progress');
@@ -60,14 +62,13 @@ try{
     assert.deepEqual(await c.evaluate('[...document.querySelectorAll("#walk-summary .summary-grid strong")].map(el=>el.textContent)'),[`1 / ${await c.evaluate('currentRoute.length')}`,'240 m','3 min']);
     await c.evaluate('document.getElementById("walk-summary").querySelector("[data-summary-action]").click()');
     assert.equal(await c.evaluate('walk.status'),'active');
-    await c.evaluate('document.getElementById("map-tools-toggle").click();document.getElementById("tools-advanced").open=true');
+    await c.evaluate('document.getElementById("map-tools-toggle").click()');
     assert.equal(await c.evaluate('walk.status'),'active','opening inspector does not pause navigation');
     const active=await state();
-    for(const [id,setting,layers] of [['layer-route','route',['uow-route-network-line','uow-route-direct-line','uow-endpoints-circle']]]){
-        await c.evaluate(`document.querySelector('#${id} input[value="off"]').click()`);
-        assert.equal(await c.evaluate(`mapView.settings.${setting}`),false);
-        for(const layer of layers)assert.equal(await c.evaluate(`map.getLayoutProperty('${layer}','visibility')`),'none');
-    }
+    assert.ok(await c.evaluate('mapView.settings.route&&!$("layer-route")'));
+    await c.evaluate('mapView.setRouteVisible(false)');
+    for(const layer of ['uow-route-network-line','uow-route-direct-line','uow-endpoints-circle'])
+        assert.equal(await c.evaluate(`map.getLayoutProperty('${layer}','visibility')`),'none');
     await c.evaluate('document.getElementById("auto-centre-selection").click();saveWalk();');
     assert.equal(await c.evaluate('walkingPreferences.autoCentreSelection'),false);
     await c.call('Page.reload',{ignoreCache:true});
@@ -96,7 +97,7 @@ try{
         await openLayers();await settle();
         assert.equal(await c.evaluate('document.documentElement.scrollWidth>document.documentElement.clientWidth'),false,`${width}: 200% page overflow`);
         assert.equal(await c.evaluate('document.getElementById("map-tools").scrollWidth>document.getElementById("map-tools").clientWidth'),false,`${width}: 200% inspector overflow`);
-        assert.ok(await c.evaluate(`(()=>{const button=document.getElementById('clear-photo-cache'),r=button.getBoundingClientRect(),panel=document.getElementById('map-tools').getBoundingClientRect();return r.height>=44&&r.right<=panel.right+1;})()`),`${width}: cache action fits at enlarged text`);
+        assert.ok(await c.evaluate(`(()=>{$('tools-walk-tab').click();const button=document.getElementById('clear-photo-cache'),r=button.getBoundingClientRect(),panel=document.getElementById('map-tools').getBoundingClientRect();return r.height>=44&&r.right<=panel.right+1;})()`),`${width}: cache action fits at enlarged text`);
         await c.evaluate('closeUtility();document.documentElement.style.fontSize="";');
     }
     await c.call('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
