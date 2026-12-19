@@ -35,7 +35,7 @@ Object.assign(walk,{journal:[],detour:null,returnTarget:null,finishReason:null,r
 let listFilter='all',listSort='name',searchText='',walkingReady=false,statusTimer=null,previewTimer=null,layoutTimer=null,walkSaveAvailable=true;
 let nearbyRadius=250,suspendedAt=null,suspendedSensors=false;
 let walkView='home',detailReturnView='home',walkingDetailsOpen=false,openUtility=null;
-let browserReturn=null;
+let browserReturn=null,previewReturn=null;
 const walkingPreferences={version:WALK_PREFS_VERSION,outdoor:false,autoCentreSelection:true,speed:72,stopMinutes:1.5};
 const $=id=>document.getElementById(id);
 function actionHTML(icon,label=''){
@@ -268,9 +268,17 @@ function returnFromTreeDetails(){
     }else if(detailReturnView==='summary'){
         showWalkSummary();
     }else if(detailReturnView==='home'||detailReturnView==='walking'){
-        const preview=$('home-stop-list').querySelector(`[data-tree-id="${activeTreeId}"]`);
+        const preview=previewReturn;
+        previewReturn=null;
         showHome();
-        (preview?.getClientRects().length?preview:$('close-browser')).focus({preventScroll:true});
+        if(preview?.isConnected&&isSheetLayout())setSheetState('expanded');
+        if(preview?.getClientRects().length){
+            preview.focus({preventScroll:true});
+            preview.scrollIntoView({block:'nearest',behavior:'instant'});
+        }else{
+            const fallback=isSheetLayout()?$('browser-trees-tab'):$('close-browser');
+            (fallback.getClientRects().length?fallback:$('start-walk')).focus({preventScroll:true});
+        }
     }else{
         const previous=browserReturn;
         showBrowser();
@@ -714,7 +722,17 @@ function renderHomeStops(){
     document.querySelector('.home-stop-preview').hidden=!upcoming.length;
     if(signature===homePreviewSignature)return;
     homePreviewSignature=signature;
-    $('home-stop-list').innerHTML=upcoming.map(tree=>`<li><button class="preview-stop ui-row" data-tree-id="${tree.id}"><span class="stop-index">${tree.id===walk.detour?'<span class="sr-only">Detour</span>':''}${number(tree)}</span><span><strong>${escapeHTML(tree.name)}</strong><small>${escapeHTML(tree.scientific)}</small></span><i class="bi bi-chevron-right" aria-hidden="true"></i></button></li>`).join('');
+    $('home-stop-list').innerHTML=upcoming.map(tree=>`
+        <li>
+            <button class="preview-stop ui-row" data-tree-id="${tree.id}">
+                <span aria-hidden="true">${treeThumbnailHTML(tree)}</span>
+                <span>
+                    <strong><span class="stop-index">${tree.id===walk.detour?'<span class="sr-only">Detour</span>':''}${number(tree)}</span>${escapeHTML(tree.name)}</strong>
+                    <small>${escapeHTML(tree.scientific)}</small>
+                </span>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+            </button>
+        </li>`).join('');
 }
 function updatePlanner(){
     const metrics=remainingMetrics();
@@ -1028,7 +1046,7 @@ function celebrateToolsVisit(){
     if(!motionOK())return;
     const count=panel.querySelector('.tools-progress-count strong');
     count?.animate([{transform:'scale(1.065)',color:'var(--walk-progress-saved)'},{transform:'scale(1)'}],
-        {duration:480,easing:'ease-out'});
+        {duration:260,easing:'ease-out'});
 }
 function renderWalkSummaries(){
     for(const id of ['walk-summary','tools-walk-summary']){
@@ -1491,7 +1509,10 @@ $('enable-walk-location').onclick=()=>startWithLocation(true);
 $('start-without-location').onclick=()=>startWithLocation(false);
 $('undo-walk').onclick=()=>{closeUtility();undoWalkAction();};
 $('walk-review').onclick=showWalkSummary;
-$('home-stop-list').onclick=event=>{const button=event.target.closest('[data-tree-id]');if(button)activateTree(Number(button.dataset.treeId),{locate:true});};
+$('home-stop-list').onclick=event=>{
+    const preview=event.target.closest('[data-tree-id]');
+    if(preview)activateTree(Number(preview.dataset.treeId),{locate:true,preview});
+};
 $('close-browser').onclick=()=>{
     if(walk.status!=='active'){showHome();return;}
     walkingDetailsOpen=false;walkView='walking';renderWalkingDetails();setWalkView('walking');

@@ -222,7 +222,12 @@ try{
         assert.ok(await clearGallery(),`${mode}: transparent gallery, image and pseudo-elements`);
         assert.ok(await c.evaluate(`(()=>{
             const tile=document.querySelector('.popup-img-wrap'),style=getComputedStyle(tile);
-            return style.borderRadius===style.getPropertyValue('--radius-control').trim()&&style.overflow==='hidden'&&getComputedStyle(tile.firstElementChild).objectFit==='cover';
+            const probe=document.createElement('span');
+            probe.style.borderRadius='var(--radius-control)';
+            tile.parentElement.append(probe);
+            const radius=getComputedStyle(probe).borderRadius;
+            probe.remove();
+            return parseFloat(radius)>0&&style.borderRadius===radius&&style.overflow==='hidden'&&getComputedStyle(tile.firstElementChild).objectFit==='cover';
         })()`),`${mode}: rounded photo crop is preserved`);
         await c.evaluate(`(()=>{
             const img=document.querySelector('.popup-img-hi');

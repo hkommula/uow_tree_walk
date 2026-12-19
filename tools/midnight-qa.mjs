@@ -12,7 +12,7 @@ c.on('Log.entryAdded',({entry})=>{if(entry.level==='error')logs.push({text:entry
 await c.call('Network.enable');await c.call('Log.enable');
 const settle=()=>c.evaluate('new Promise(r=>setTimeout(r,350))');
 const capture=async name=>writeFile(`.qa/midnight-${name}.png`,Buffer.from((await c.call('Page.captureScreenshot',{format:'png'})).data,'base64'));
-const viewports=[[320,640],[375,812],[390,844],[430,932],[640,360],[768,1024],[844,390],[1024,768],[1440,960]];
+const viewports=[[320,640],[360,800],[375,812],[390,844],[430,932],[640,360],[768,1024],[844,390],[1024,768],[1440,960]];
 try{
     const clear=await c.call('Page.addScriptToEvaluateOnNewDocument',{source:'localStorage.clear();localStorage.setItem("uowTreeWalkMapSettingsV1",JSON.stringify({basemap:"dark"}));'});
     await c.call('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
@@ -34,7 +34,7 @@ try{
     await c.waitFor('document.querySelector(".popup-img-hi").complete&&document.querySelector(".popup-img-hi").naturalWidth');
     await capture('detail-phone');
     await c.evaluate('pauseWalking();showBrowser();');await settle();await capture('browse-phone');
-    assert.ok(await c.evaluate('document.querySelector("img.card-thumb").currentSrc.includes("-photo-")'));
+    assert.ok(await c.evaluate('document.querySelector("#stops-list img.card-thumb").currentSrc.includes("-photo-")'));
     await c.evaluate('showHome();mapView.set3D(true,false);');await settle();
     await c.waitFor('map.queryRenderedFeatures({layers:["uow-buildings-3d"]}).length>0',30000);
     await capture('3d-phone');
@@ -70,6 +70,13 @@ try{
         const settings=await c.evaluate('(()=>{const r=document.getElementById("map-tools").getBoundingClientRect();return {left:r.left,right:r.right,bottom:r.bottom,top:r.top,w:innerWidth,h:visualViewport.height};})()');
         assert.ok(settings.left>=0&&settings.right<=settings.w+1&&settings.top>=0&&settings.bottom<=settings.h+1,`Settings ${width}x${height}`);
         await c.evaluate('document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}));');
+        await c.evaluate('TreePassport.open()');
+        assert.ok(await c.evaluate(`(()=>{
+            const bar=document.querySelector('.passport-bar'),tabs=$('passport-filters');
+            return bar.scrollWidth<=bar.clientWidth+1&&tabs.scrollWidth<=tabs.clientWidth+1&&
+                [...tabs.children].every(button=>button.offsetHeight>=44&&button.scrollWidth<=button.clientWidth+1);
+        })()`),`Passport header and tabs fit at ${width}px`);
+        await c.evaluate('$("tree-passport").close()');
     }
     for(const width of [320,390,900,1440]){
         await c.call('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<900});

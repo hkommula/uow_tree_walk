@@ -14,14 +14,14 @@ body { color:var(--text-main); }
 /* Small overscan covers subpixel viewport edges; ResizeObserver keeps the native
    canvas dimensions in sync instead of stretching an old drawing buffer. */
 #map { position:fixed; inset:-.0625rem; inline-size:calc(100% + .125rem); block-size:calc(var(--viewport-height,100dvh) + .125rem); height:calc(var(--viewport-height,100dvh) + .125rem); max-inline-size:none; }
-.sheet-layout { transition:--sheet-height .24s ease; }
+.sheet-layout { transition:--sheet-height var(--motion-slide) var(--ease-out); }
 .sheet-layout.sheet-dragging { transition:none; }
 .sheet-layout #map {
     inset-block:calc(var(--viewport-top,0px) - .0625rem) auto;
 }
 button,summary,a,input,select { -webkit-tap-highlight-color:transparent; }
 :is(button,a,input,select,summary,[tabindex]):focus-visible { outline:.15rem solid #ed0a00; outline-offset:.2rem; }
-button { transition:background-color .2s ease,color .2s ease,opacity .2s ease; }
+button { transition:background-color var(--motion-feedback),color var(--motion-feedback),opacity var(--motion-feedback); }
 :is(button,select,input[type=number]):disabled { opacity:.5; cursor:not-allowed; }
 #ui-panel { max-inline-size:calc(100% - 2 * var(--space)); border:0; border-radius:1rem; box-shadow:0 .25rem 1rem #00164114; }
 /* The hidden sheet keeps its snap state; camera padding follows the visible
@@ -136,7 +136,7 @@ select,input[type=search],input[type=number] { background:transparent; color:var
 .plant-resource strong { display:block; font-size:var(--type-caption); line-height:var(--leading-label); overflow-wrap:anywhere; }
 .plant-resource small { display:block; color:var(--text-muted); font-size:var(--type-small); line-height:var(--leading-label); overflow-wrap:anywhere; }
 .resource-icon { font-size:var(--type-emphasis); text-align:center; }
-.plant-tab-panel:not([hidden]) { animation:surface-appear .15s ease; }
+.plant-tab-panel:not([hidden]) { animation:surface-appear var(--motion-surface) var(--ease-out); }
 @container (max-width:18rem) {
     .tree-card-open .detail-nav #detail-back>span { display:none; }
 }

@@ -80,7 +80,7 @@
         
         .progress-track{position:absolute; bottom:0; left:0; width:100%; height:3px; background:rgba(255,255,255,0.05);}
         .progress-fill{height:100%;background:linear-gradient(90deg,var(--uow-red),#ff5370);
-            transition:width .5s cubic-bezier(0.4, 0, 0.2, 1);width:0%}
+            transition:width var(--motion-slide) var(--ease-out);width:0%}
         .custom-panel{display:none;position:absolute;top:45px;right:12px;z-index:1003;width:min(250px,calc(100vw - 24px));
             border:1px solid rgba(255,255,255,.09);border-radius:10px;background:rgba(13,18,25,.96);
             box-shadow:0 16px 44px rgba(0,0,0,.34);backdrop-filter:blur(14px);
@@ -93,7 +93,7 @@
         .custom-row input{width:34px;height:18px;appearance:none;border-radius:999px;background:rgba(255,255,255,.14);
             border:1px solid rgba(255,255,255,.08);position:relative;cursor:pointer;flex:0 0 auto;}
         .custom-row input::before{content:"";position:absolute;width:14px;height:14px;left:1px;top:1px;border-radius:50%;
-            background:rgba(232,237,243,.8);transition:transform .16s,background .16s;}
+            background:rgba(232,237,243,.8);transition:transform var(--motion-feedback),background var(--motion-feedback);}
         .custom-row input:checked{background:rgba(0,94,184,.78);border-color:rgba(255,255,255,.16);}
         .custom-row input:checked::before{transform:translateX(16px);background:#fff;}
 
@@ -123,7 +123,7 @@
         .tree-card{background:var(--card-bg);border:1px solid var(--border-subtle);
             border-radius:8px;padding:1.2vh 3vw;margin-bottom:0.8vh;cursor:pointer;
             display:flex;flex-direction:column;align-items:stretch;gap:var(--space-1);
-            transition:background .15s,border-color .15s;}
+            transition:background var(--motion-feedback),border-color var(--motion-feedback);}
         .tree-card:hover{background:var(--card-bg-hover); transform:translateY(-1px);}
         .tree-card.visited{border-color:rgba(46,160,67,.35);background:rgba(46,160,67,.04)}
         
@@ -184,19 +184,19 @@
         .popup-img-wrap{position:relative;width:100%;height:clamp(130px, 20vh, 190px); min-height: 120px; border-radius:8px;
             overflow:hidden;cursor:zoom-in;margin:0 0 var(--space-2);}
         .popup-img-hi{position:absolute;inset:0;width:100%;height:100%;
-            object-fit:cover;opacity:0;transition:opacity .4s ease,transform .3s ease}
+            object-fit:cover;opacity:0;transition:opacity var(--motion-surface) ease,transform var(--motion-slide) var(--ease-out)}
         .popup-img-hi.loaded{opacity:1}
         .popup-img-wrap:hover .popup-img-hi.loaded{transform:scale(1.03)}
 
         /* ── Map Controls & Cluster Styles ── */
         .map-controls{position:absolute;top:2vh;right:2vw;z-index:1000;
-            display:flex;flex-direction:column;gap:1vh; transition:opacity 0.3s ease;}
+            display:flex;flex-direction:column;gap:1vh; transition:opacity var(--motion-surface) ease;}
         .icon-btn{background:var(--panel-bg);color:var(--text-main);
             border:1px solid var(--border-soft);border-radius:8px;
             width:clamp(38px, 3.5vw, 46px);height:clamp(38px, 3.5vw, 46px);cursor:pointer;display:flex;align-items:center;
             justify-content:center;font-size:var(--type-emphasis);
             backdrop-filter:blur(18px);box-shadow:0 4px 14px rgba(0,0,0,.45);
-            transition:background .15s}
+            transition:background var(--motion-feedback)}
         .icon-btn:hover{background:rgba(255,255,255,.12)}
         .icon-btn.active{background:var(--uow-red);border-color:transparent;color:#fff;}
         .icon-btn i{pointer-events:none;}
@@ -284,8 +284,8 @@
                         </button>
                     </div>
                     <nav class="browser-navigation ui-tabs" aria-label="Tree Walk views">
-                        <button id="close-browser" class="symbol-action" aria-current="page"><span>Guided Walk</span></button>
-                        <button id="browser-trees-tab" class="symbol-action"><i class="bi bi-compass home-mobile" aria-hidden="true"></i><span>Explore<span class="explore-suffix"> Trees</span></span></button>
+                        <button id="close-browser" class="symbol-action" aria-current="page"><i class="bi bi-signpost-split" aria-hidden="true"></i><span>Guided Walk</span></button>
+                        <button id="browser-trees-tab" class="symbol-action"><i class="bi bi-compass" aria-hidden="true"></i><span>Explore<span class="explore-suffix"> Trees</span></span></button>
                     </nav>
                 </header>
             </div>
@@ -375,7 +375,7 @@
 <div id="map-tools" class="utility-popover" hidden role="dialog" aria-labelledby="map-tools-title">
     <div class="popover-heading">
         <h2 id="map-tools-title" class="sr-only">Map tools</h2>
-        <div id="tools-tabs" role="tablist" aria-label="Map tools">
+        <div id="tools-tabs" class="ui-tabs" role="tablist" aria-label="Map tools">
             <button id="tools-map-tab" role="tab" aria-selected="true" aria-controls="tools-map"><i class="bi bi-layers" aria-hidden="true"></i><span>Map Layers</span></button>
             <button id="tools-walk-tab" role="tab" aria-selected="false" tabindex="-1" aria-controls="tools-walk-summary"><i class="bi bi-signpost-split" aria-hidden="true"></i><span>Walk</span></button>
         </div>
@@ -470,10 +470,10 @@
         <a id="passport-download" download="UOW-Tree-Walk-Passport.png" hidden>Download image</a>
     </div>
     <div id="passport-body">
-        <div id="passport-filters" role="group" aria-label="Passport collection">
-            <button type="button" data-collection="stamps" aria-pressed="true">Stamps</button>
-            <button type="button" data-collection="missing" aria-pressed="false">To find</button>
-            <button type="button" data-collection="favourites" aria-pressed="false">Favourites</button>
+        <div id="passport-filters" class="ui-tabs" role="group" aria-label="Passport collection">
+            <button type="button" data-collection="stamps" aria-pressed="true"><i class="bi bi-passport" aria-hidden="true"></i><span>Stamps</span></button>
+            <button type="button" data-collection="missing" aria-pressed="false"><i class="bi bi-search" aria-hidden="true"></i><span>To find</span></button>
+            <button type="button" data-collection="favourites" aria-pressed="false"><i class="bi bi-heart" aria-hidden="true"></i><span>Favourites</span></button>
         </div>
         <p id="passport-hint" role="status"></p>
         <ul id="passport-stamps" aria-label="Tree stamps"></ul>
@@ -1241,6 +1241,7 @@ function activateTree(id, options = {}) {
     if(!options.walking){
         if(walkView!=='detail'){
             detailReturnView=walkView;
+            previewReturn=options.preview || null;
             if(walkView==='browse'){
                 browserReturn={id,sheet:sheetState,panel:document.querySelector('.panel-body').scrollTop,list:stopsList.scrollTop};
             }

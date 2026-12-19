@@ -24,6 +24,10 @@ try{
     assert.ok(await evaluate('walkView==="home"&&document.activeElement.matches(".preview-stop")'));
     await size(390,844);
     await waitFor('isSheetLayout()&&!layoutTimer');
+    await evaluate('setSheetState("expanded")');
+    await click('.preview-stop');
+    await click('#detail-back');
+    assert.ok(await evaluate('walkView==="home"&&sheetState==="expanded"&&document.activeElement.matches(".preview-stop")'));
     await click('#browser-trees-tab');
     await search('NoSuchSpecies');
     await waitFor('!!document.querySelector(".empty-state+button")');
@@ -41,14 +45,8 @@ try{
     })()`);
     assert.ok(row.top>0);
     await click('#detail-walk');
-    assert.ok(await evaluate('$("walk-location").open'));
-    await click('#cancel-walk-start');
-    assert.deepEqual(await plan(),original);
-    await click('#detail-walk');
-    await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
-    await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
-    await waitFor('!$("walk-location").open');
-    assert.ok(await evaluate('walkView==="detail"&&!pendingSingleTree'));
+    assert.ok(await evaluate('walkView==="detail"&&$("detail-walk").disabled&&!$("walk-location").open'));
+    assert.equal(await evaluate('$("walk-availability").textContent'),'Enable location to continue');
     assert.deepEqual(await plan(),original);
     await click('#detail-back');
     await waitFor('walkView==="browse"&&sheetState==="expanded"&&!layoutTimer');
@@ -57,7 +55,8 @@ try{
     const restored=await evaluate('document.querySelector(".panel-body").scrollTop');
     assert.ok(Math.abs(restored-row.top)<3,`scroll moved from ${row.top} to ${restored}`);
     await click('#map-tools-toggle');
-    await click('#tools-walk-summary .summary-actions button:last-child');
+    await click('#tools-walk-tab');
+    await click('#map-tools [data-close-popover]');
     assert.ok(await evaluate('walkView==="browse"&&$("map-tools").hidden&&document.activeElement===$("map-tools-toggle")'));
     assert.deepEqual(await plan(),original);
     await call('Browser.setPermission',{permission:{name:'geolocation'},setting:'granted',origin});
@@ -67,8 +66,27 @@ try{
     await click('#close-browser');
     await evaluate('$("walk-mode").value="nearby";$("walk-mode").dispatchEvent(new Event("change"))');
     assert.ok(await evaluate('walkView==="browse"&&listFilter==="nearby"&&locationTracker.isTracking()&&$("nearby-origin").textContent==="from you"'));
+    await size(1440,900);
+    await waitFor('!isSheetLayout()&&!layoutTimer');
     await click('#gps-toggle');
     await waitFor('!locationTracker.isTracking()&&$("nearby-origin").textContent==="from starting tree"');
+    // The optional location prompt is reachable in the existing localhost test mode.
+    await call('Browser.setPermission',{permission:{name:'geolocation'},setting:'denied',origin});
+    await call('Page.navigate',{url:origin+'/?workflow-qa&testVisits=1'});
+    await waitFor('typeof walkingReady!=="undefined"&&walkingReady&&testingVisits&&!locationTracker.isTracking()');
+    await evaluate('closeAboutModal();showHome();selectWalkMode("quick",false)');
+    await click('.preview-stop');
+    const beforeCancel=await plan();
+    await click('#detail-walk');
+    assert.ok(await evaluate('$("walk-location").open'));
+    await click('#cancel-walk-start');
+    assert.deepEqual(await plan(),beforeCancel);
+    await click('#detail-walk');
+    await call('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    await call('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
+    await waitFor('!$("walk-location").open');
+    assert.ok(await evaluate('walkView==="detail"&&!pendingSingleTree'));
+    assert.deepEqual(await plan(),beforeCancel);
     assert.deepEqual(errors,[]);
     console.log('Planner return, empty search, cancellation, reading position, Map Tools dismissal and Nearby GPS changes passed.');
 }finally{

@@ -2,6 +2,17 @@
 
 Guidance for coding agents working on the UOW Tree Walk static web app.
 
+## UI/UX Design Rules
+
+Apply these rules to every existing and future interface component.
+
+- Keep the Tree Walk Midnight Explorer colours, familiar red accents and protected map styling. Use compact type, generous whitespace and subtle contrast to make the next action easy to find outdoors.
+- Use the fluid type, spacing, corner radius and motion tokens in src/design-tokens.css. Size icons to their labels. Keep controls light, with at least 44px touch targets, visible keyboard focus and clear selection states.
+- Use high-quality responsive tree imagery, crisp vector icons and smooth progress arcs. Reuse the shared curved tabs for peer views and mutually exclusive filters. Keep short labels readable and avoid redundant text, nested cards, decorative borders, heavy shadows and unnecessary button backgrounds.
+- Keep interface transitions between 180 and 280ms and honour reduced motion. Keep map rendering and GPS updates independent of decorative motion.
+- Adapt layout and density to phones, tablets and desktops. Allow long text to wrap, keep controls reachable and prevent clipping, overlap and horizontal page scrolling.
+- Verify at 360, 390, 430, 768, 1024 and 1440px widths, plus enlarged text and reduced motion.
+
 ## Protected UI Design Rules
 
 ### Tree Map Markers and Labels — Locked Design

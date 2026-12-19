@@ -45,7 +45,7 @@
 
 /* A single scrolling surface inside the native modal keeps Close within reach. */
 #tree-passport {
-    --passport-space:clamp(14px,4vi,26px);
+    --passport-space:clamp(14px,4vi,24px);
     --paper:#f0ecdd;
     --ink:#173a36;
     --sage:#b7d9c5;
@@ -139,9 +139,10 @@
 }
 .passport-metrics .lucide-icon { width:1em; height:1em; }
 #passport-filters {
-    display:flex; gap:var(--space-4); flex-wrap:wrap; row-gap:0; padding-inline:var(--passport-space);
-    background:var(--walk-progress-surface);
-    padding-block-start:var(--space-1); border-block-end:1px solid var(--line);
+    --tab-count:3;
+    margin:var(--space-2) var(--space-2) 0;
+    background-color:var(--walk-progress-surface);
+    font-size:clamp(10px,3.35cqi,13px);
 }
 @media (min-height:30rem) {
     @container passport (min-width:18rem) {
@@ -149,12 +150,6 @@
         #passport-body { scroll-padding-block-start:max(58px,3.75rem); }
     }
 }
-#passport-filters button {
-    background:none; border:0; border-block-end:2px solid transparent; margin-block-end:-1px;
-    padding:.375rem .125rem; color:var(--text-muted);
-    font-size:var(--type-label); font-weight:var(--weight-label); min-block-size:var(--target-min);
-}
-#passport-filters [aria-pressed=true] { border-color:var(--primary); color:var(--text-main); }
 #passport-hint {
     padding:var(--space-3) var(--passport-space) 0; color:var(--text-muted);
     font-size:var(--type-body); line-height:var(--leading-body);
@@ -162,7 +157,7 @@
 #passport-hint:empty,#passport-stamps:empty { display:none; }
 #passport-stamps {
     list-style:none; display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
-    gap:var(--space-3); padding:var(--passport-space);
+    gap:var(--space-section) var(--space-flow); padding:var(--passport-space);
 }
 .passport-tree {
     display:flex; flex-direction:column; align-items:stretch; gap:var(--space-2);
@@ -171,6 +166,11 @@
     line-height:var(--leading-heading); text-align:center; overflow-wrap:anywhere;
 }
 .passport-tree:hover .passport-name { text-decoration:underline; text-underline-offset:.2em; }
+@media (prefers-reduced-motion:no-preference) {
+    .passport-tree .passport-paper { transition:transform var(--motion-surface) var(--ease-out); }
+    .passport-tree:active .passport-paper { transform:scale(.98); }
+    .passport-ring-fill { transition:stroke-dasharray var(--motion-slide) var(--ease-out); }
+}
 .passport-paper {
     display:grid; gap:6px; background:var(--paper); color:var(--ink);
     padding:9px; border-radius:3px;
@@ -213,7 +213,6 @@
 }
 @container passport (max-width:21rem) {
     #passport-stamps { grid-template-columns:repeat(2,minmax(0,1fr)); }
-    #passport-filters { column-gap:var(--space-2); }
 }
 @container passport (max-width:12rem) {
     #passport-stamps { grid-template-columns:minmax(0,1fr); }

@@ -27,41 +27,47 @@ try{
         const a=sprig.getBoundingClientRect(),b=title.getBoundingClientRect();
         return sprig.currentSrc.endsWith('/icons/herbarium.svg')&&a.right<=b.left&&
             document.querySelector('.welcome-logo').currentSrc===sprig.currentSrc&&
-            getComputedStyle(title,'::after').backgroundColor==='rgb(237, 10, 0)'&&getComputedStyle(document.querySelector('.walk-trees-brand .eyebrow')).textTransform==='uppercase';
+            getComputedStyle(title,'::after').backgroundColor===getComputedStyle($('start-walk')).backgroundColor&&getComputedStyle(document.querySelector('.walk-trees-brand .eyebrow')).textTransform==='uppercase';
     })()`),'the herbarium mark appears in the shared header and Welcome');
     await c.evaluate('window.sharedHeader=document.getElementById("walk-trees-header");window.sharedNavigation=sharedHeader.querySelector(".browser-navigation")');
     const headerLayout=()=>c.evaluate(`(()=>{
-        const eyebrow=sharedHeader.querySelector('.eyebrow');
         const tabs=[...sharedNavigation.querySelectorAll('button')];
-        return {eyebrow:eyebrow.textContent,eyebrowVisible:eyebrow.offsetHeight>0,tabs:tabs.map(tab=>{
-            const label=tab.querySelector('span'), range=document.createRange();
-            range.selectNodeContents(label);
-            const bounds=tab.getBoundingClientRect();
-            return {text:label.textContent,visible:!tab.querySelector('i,svg')&&range.getClientRects().length===1&&
-                label.getBoundingClientRect().right<=bounds.right+1&&bounds.right<=sharedNavigation.getBoundingClientRect().right+1,
-                touch:bounds.height>=44&&bounds.width>=44};
-        }),underline:getComputedStyle(sharedNavigation.querySelector('[aria-current="page"]'),'::after').height};
+        const curve=getComputedStyle(sharedNavigation,'::before');
+        const compact=isSheetLayout()&&walkView==='home';
+        return {
+            compact,
+            contour:curve.content!=='none'&&curve.maskImage.includes('tab-curve.svg'),
+            selected:Number(curve.getPropertyValue('--tab-index')),
+            tabs:tabs.filter(tab=>tab.offsetWidth).map(tab=>{
+                const label=tab.querySelector('span'), icon=tab.querySelector('i');
+                const bounds=tab.getBoundingClientRect();
+                return {text:label.innerText.trim(),icon:icon.offsetWidth>0,
+                    fit:tab.scrollWidth<=tab.clientWidth+1&&label.getBoundingClientRect().right<=bounds.right+1,
+                    touch:bounds.height>=44&&bounds.width>=44};
+            })
+        };
     })()`);
     for(const [width,height,font]of [[320,640,100],[375,812,100],[430,932,100],[640,360,100],[768,1024,100],[1440,960,100],[320,640,200],[1440,960,200]]){
         await c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<1024});
         await c.evaluate(`document.documentElement.style.fontSize='${font}%';showHome()`);await settle();
         const state=await c.evaluate('JSON.stringify({route:currentRoute.map(t=>t.key),target:walk.target,elapsed:walk.elapsed,skipped:[...walk.skipped],visited:[...visitedStops]})');
         const header=await headerLayout();
-        assert.equal(header.eyebrow,'Wollongong Campus');
-        assert.ok(header.eyebrowVisible);
-        assert.deepEqual(header.tabs.map(tab=>tab.text),['Guided Walk','Explore Trees']);
-        assert.ok(header.tabs.every(tab=>tab.visible&&tab.touch),`${width}@${font}: text-only tab and target fit ${JSON.stringify(header)}`);
-        assert.equal(header.underline,'2px');
+        assert.equal(header.contour,!header.compact);
+        assert.deepEqual(header.tabs.map(tab=>tab.text),header.compact?['Explore']:['Guided Walk','Explore Trees']);
+        assert.ok(header.tabs.every(tab=>tab.icon&&tab.fit&&tab.touch),JSON.stringify(header));
         const home=await c.evaluate(`(()=>{const h=sharedHeader,r=h.getBoundingClientRect(),s=getComputedStyle(h.querySelector('h1'));return {font:s.fontSize,weight:s.fontWeight,colour:s.color,text:h.querySelector('h1').textContent,bounds:r.left>=0&&r.right<=visualViewport.width+1,overflow:h.scrollWidth>h.clientWidth}})()`);
         await c.evaluate('document.getElementById("browser-trees-tab").focus();document.getElementById("browser-trees-tab").click()');await settle();
         const browser=await c.evaluate(`(()=>{const h=document.getElementById('walk-trees-header'),r=h.getBoundingClientRect(),s=getComputedStyle(h.querySelector('h1'));return {font:s.fontSize,weight:s.fontWeight,colour:s.color,text:h.querySelector('h1').textContent,bounds:r.left>=0&&r.right<=visualViewport.width+1,overflow:h.scrollWidth>h.clientWidth,same:h===sharedHeader&&h.querySelector('.browser-navigation')===sharedNavigation,slot:h.parentElement.id,focus:document.activeElement.id,headings:document.querySelectorAll('#ui-panel h1').length,selected:document.querySelector('.browser-navigation [aria-current=page]').id}})()`);
-        assert.deepEqual(await headerLayout(),header,'tab labels and underline also fit in Explore Trees');
+        const explore=await headerLayout();
+        assert.ok(explore.contour&&explore.selected===1&&explore.tabs.every(tab=>tab.icon&&tab.fit&&tab.touch),JSON.stringify(explore));
+        assert.deepEqual(explore.tabs.map(tab=>tab.text),['Guided Walk','Explore Trees']);
         assert.equal(home.text,'Tree Walk');
         for(const key of ['font','weight','colour','text'])assert.equal(browser[key],home[key],key+' is shared');
         assert.ok(home.bounds&&browser.bounds&&!home.overflow&&!browser.overflow,`${width}@${font}: shared header fits`);
         assert.ok(browser.same);assert.equal(browser.slot,'browser-header-slot');assert.equal(browser.headings,1);assert.equal(browser.focus,'browser-trees-tab');assert.equal(browser.selected,'browser-trees-tab');
         await c.evaluate('document.getElementById("close-browser").focus();document.getElementById("close-browser").click()');await settle();
-        assert.ok(await c.evaluate('sharedHeader.parentElement.id==="home-header-slot"&&document.activeElement.id==="close-browser"&&document.querySelector(".browser-navigation [aria-current=page]").id==="close-browser"'));
+        assert.ok(await c.evaluate('sharedHeader.parentElement.id==="home-header-slot"&&document.querySelector(".browser-navigation [aria-current=page]").id==="close-browser"'));
+        if(!header.compact)assert.equal(await c.evaluate('document.activeElement.id'),'close-browser');
         assert.equal(await c.evaluate('JSON.stringify({route:currentRoute.map(t=>t.key),target:walk.target,elapsed:walk.elapsed,skipped:[...walk.skipped],visited:[...visitedStops]})'),state,'shared header navigation preserves the walk');
         console.log(`${width}x${height}@${font}%: one shared header, matching typography, focus and unchanged walk passed.`);
     }
@@ -124,7 +130,7 @@ try{
     for(const [width,height,font]of [[320,640,100],[375,812,100],[390,844,100],[430,932,100],[600,960,100],[640,360,100],[844,390,100],[768,1024,100],[1024,768,100],[1440,960,100],[320,640,200],[390,844,200],[640,360,200],[1440,960,200]]){
         await c.call('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:width<1024});
         await c.evaluate(`document.documentElement.style.fontSize='${font}%';showBrowser();selectBrowserTree(${blue});document.querySelector('.panel-body').scrollTop=0`);await settle();
-        const ui=await c.evaluate(`(()=>{const body=document.querySelector('.panel-body'),controls=[...document.querySelectorAll('#browse-controls button,#tree-search,#tree-sort,.card-details,.tree-card')].filter(e=>e.getClientRects().length);return {overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth||body.scrollWidth>body.clientWidth,targets:controls.every(e=>{const r=e.getBoundingClientRect();return r.height>=44&&r.width>=44}),selected:document.querySelectorAll('.tree-row[data-selected=true]').length,sorts:document.querySelectorAll('#tree-sort').length,half:!isSheetLayout()||Math.abs(uiPanel.offsetHeight-visualViewport.height*.55)<1}})()`);
+        const ui=await c.evaluate(`(()=>{const body=document.querySelector('.panel-body'),controls=[...document.querySelectorAll('#browse-controls button,#tree-search,#tree-sort,.card-details,.tree-card')].filter(e=>e.getClientRects().length);return {overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth||body.scrollWidth>body.clientWidth,targets:controls.every(e=>{const r=e.getBoundingClientRect();return r.height>=44&&r.width>=44}),selected:document.querySelectorAll('.tree-row[data-selected=true]').length,sorts:document.querySelectorAll('#tree-sort').length,half:!isSheetLayout()||sheetState==="half"&&Math.abs(uiPanel.offsetHeight-sheetHeights().half)<1}})()`);
         assert.ok(await c.evaluate(`(()=>{
             const count=document.getElementById('tree-count'), sort=document.getElementById('tree-sort');
             const a=count.getBoundingClientRect(), b=sort.getBoundingClientRect(), row=count.parentElement;

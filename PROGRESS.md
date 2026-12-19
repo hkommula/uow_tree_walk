@@ -281,3 +281,13 @@ Make the mobile tree reader more compact. Place botanical information below the 
 
 ## Remove small blue map dots
 - Removed the auxiliary circle layer that marked crowded tree coordinates. Kept standard markers, numbered callouts and route/GPS geometry. Updated src/map-view.js, AGENTS.MD and browser checks in tools/{travel,crowded-stops}-qa.mjs. Complete. All 53 unit tests, syntax and diff checks, and both browser suites passed. Verified selectable numbered callouts, GPS radar, style changes, 3D and graphics recovery.
+
+## Curved tab navigation
+- Goal: bring the reference tab shape, accent, icons and motion to Map Tools, Walk/Trees, tree filters and passport collections. Inspected existing selection attributes and the shared mobile Explore action. Implementation and browser checks complete.
+- Implemented a shared curved indicator and icon-over-label layout in index.html, src/glass.css and src/tree-passport.css, with src/icons/tab-curve.svg in service-worker.js. The selected tab follows existing accessibility state and honours reduced motion. Updated tools/browser-design-qa.mjs. All 53 Node tests, passport, mobile framing and progressive tools browser checks passed. Browser navigation verification in progress.
+- The browser navigation suite passed after aligning checks with the current compact Explore action, shared primary colour and configured sheet stops.
+
+## Fluid interface design rules
+- Recorded the requested rules in AGENTS.MD. Refined shared typography, radii, spacing, icon scale and 180-260ms interface transitions. Reused responsive tree imagery for the upcoming stops. Updated src/{design-tokens.css,glass.css,midnight.css,editorial.css,tree-passport.css,walk-experience.js}, index.html and tools/midnight-qa.mjs. Verified 360, 390, 430, 768, 1024 and 1440px, plus narrow phone, enlarged text and landscape layouts.
+- Restored the expanded mobile preview and focus on reader return. Updated tools/plant-detail-qa.mjs to measure computed fluid radii and tools/workflow-qa.mjs to cover preview return, tabs, denied GPS and prompt cancellation in local test mode.
+- Complete. All 53 Node tests and seven Chromium suites passed (midnight, browser design, mobile framing, passport, progressive tools, plant detail and workflow). Checked regular and reduced-motion transitions directly. Physical mobile field testing remains separate.

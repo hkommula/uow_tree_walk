@@ -1,14 +1,14 @@
 :root {
     --type-family:Montserrat,Arial,sans-serif;
-    --type-micro:.625rem;
-    --type-small:.6875rem;
-    --type-caption:.75rem;
-    --type-label:.8125rem;
-    --type-body:.875rem;
-    --type-emphasis:.9375rem;
-    --type-title:1.0625rem;
-    --type-display:1.3125rem;
-    --type-page:clamp(1.1875rem,1.0625rem + .5vi,1.5625rem);
+    --type-micro:clamp(.625rem,.6rem + .1vi,.6875rem);
+    --type-small:clamp(.6875rem,.66rem + .1vi,.75rem);
+    --type-caption:clamp(.75rem,.72rem + .1vi,.8125rem);
+    --type-label:clamp(.8125rem,.78rem + .1vi,.875rem);
+    --type-body:clamp(.875rem,.84rem + .1vi,.9375rem);
+    --type-emphasis:clamp(.9375rem,.9rem + .14vi,1rem);
+    --type-title:clamp(1.0625rem,1rem + .25vi,1.1875rem);
+    --type-display:clamp(1.25rem,1.1rem + .55vi,1.5rem);
+    --type-page:clamp(1.25rem,1.1rem + .8vi,1.625rem);
     --weight-regular:400;
     --weight-medium:500;
     --weight-label:600;
@@ -35,6 +35,12 @@
     --space-8:2rem;
     --space-flow:clamp(.625rem,.5rem + .5vi,.875rem);
     --space-section:clamp(var(--space-3),.625rem + 1vi,1.25rem);
+    --radius-panel:clamp(.875rem,.8rem + .4vi,1.125rem);
+    --radius-control:clamp(.5rem,.45rem + .25vi,.6875rem);
+    --motion-feedback:180ms;
+    --motion-surface:220ms;
+    --motion-slide:260ms;
+    --ease-out:cubic-bezier(.22,.78,.22,1);
     --target-min:44px;
     --safe-top:env(safe-area-inset-top,0px);
     --safe-right:env(safe-area-inset-right,0px);
